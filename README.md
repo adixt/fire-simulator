@@ -18,3 +18,5 @@ Uruchom lokalny serwer HTTP w folderze z plikami (ze względu na `type="module"`
 python3 -m http.server 8000
 ```
 Następnie otwórz `http://localhost:8000`.
+
+Jesus is Lord
