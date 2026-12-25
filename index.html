@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PYROSIM 3D — Symulator Pożarów Lasu (Web Worker + Active Tile Chunking)</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="sim-canvas"></canvas>
+
+  <!-- GÓRNY PASEK TELEMETRII -->
+  <header id="topbar" class="panel">
+    <div class="brand">
+      <span class="dot-live"></span>
+      <strong>PYROSIM 3D</strong>
+      <span id="mission-badge" class="badge">SANDBOX</span>
+    </div>
+
+    <div class="telemetry-strip">
+      <div class="metric">
+        <span class="metric-label">CZAS</span>
+        <span id="stat-time" class="metric-val">00:00</span>
+      </div>
+      <div class="metric">
+        <span class="metric-label">MOC POŻARU</span>
+        <span id="stat-power" class="metric-val hot">0.0 MW</span>
+      </div>
+      <div class="metric">
+        <span class="metric-label">SPALONE</span>
+        <span id="stat-burned" class="metric-val">0.0 ha (0%)</span>
+      </div>
+      <div class="metric">
+        <span class="metric-label">WIATR</span>
+        <span id="stat-wind" class="metric-val">18 km/h → E</span>
+      </div>
+      <div class="metric">
+        <span class="metric-label">WORKER</span>
+        <span id="stat-worker" class="metric-val cyan">0.0 ms</span>
+      </div>
+      <div class="metric">
+        <span class="metric-label">AKTYWNE KAFLE</span>
+        <span id="stat-tiles" class="metric-val cyan">0 / 196</span>
+      </div>
+      <div class="metric">
+        <span class="metric-label">FPS / JAKOŚĆ</span>
+        <span id="stat-fps" class="metric-val">60 • WYSOKA</span>
+      </div>
+    </div>
+
+    <div class="top-actions">
+      <button id="btn-pause" class="btn-icon" title="Pauza (Spacja)">⏸</button>
+      <button id="btn-speed" class="btn-small" title="Prędkość symulacji">1x</button>
+      <button id="btn-audio" class="btn-icon" title="Dźwięk Web Audio">🔇</button>
+      <button id="btn-reset" class="btn-icon" title="Restart scenariusza">↺</button>
+      <button id="btn-menu" class="btn-small accent">MISJE</button>
+    </div>
+  </header>
+
+  <!-- LEWY PANEL NARZĘDZI -->
+  <aside id="left-panel" class="panel">
+    <div class="section-title">NARZĘDZIA DOWÓDCY</div>
+    <div id="tool-list" class="tool-grid">
+      <button class="tool-btn active" data-tool="ignite">
+        <span class="key">1</span>
+        <span class="tool-name">🔥 Ogień / Zaporowy</span>
+        <span class="tool-cost" data-cost="ignite">Darmowe</span>
+      </button>
+      <button class="tool-btn" data-tool="water">
+        <span class="key">2</span>
+        <span class="tool-name">✈️ Samolot: Woda</span>
+        <span class="tool-cost" data-cost="water">120 pkt</span>
+      </button>
+      <button class="tool-btn" data-tool="retardant">
+        <span class="key">3</span>
+        <span class="tool-name">🛩️ Phos-Chek</span>
+        <span class="tool-cost" data-cost="retardant">220 pkt</span>
+      </button>
+      <button class="tool-btn" data-tool="firebreak">
+        <span class="key">4</span>
+        <span class="tool-name">🚜 Pas ppoż. (ciągnij)</span>
+        <span class="tool-cost" data-cost="firebreak">60 pkt</span>
+      </button>
+      <button class="tool-btn" data-tool="truck">
+        <span class="key">5</span>
+        <span class="tool-name">🚒 Zraszacz naziemny</span>
+        <span class="tool-cost" data-cost="truck">40 pkt</span>
+      </button>
+      <button class="tool-btn" data-tool="inspect">
+        <span class="key">6</span>
+        <span class="tool-name">🔍 Inspektor fizyki</span>
+        <span class="tool-cost">Podgląd</span>
+      </button>
+    </div>
+
+    <div class="divider"></div>
+    <div class="section-title">TRYB WIZUALIZACJI</div>
+    <div class="view-grid">
+      <button class="view-btn active" data-view="normal">3D Real</button>
+      <button class="view-btn" data-view="flir">Termo FLIR</button>
+      <button class="view-btn" data-view="wind">Wiatr 3D</button>
+      <button class="view-btn" data-view="tiles">Kafle CPU</button>
+    </div>
+
+    <div class="divider"></div>
+    <div class="section-title">WARUNKI I JAKOŚĆ</div>
+    <div class="control-row">
+      <label>Siła wiatru <span id="val-wind-speed">18 km/h</span></label>
+      <input id="sl-wind-speed" type="range" min="0" max="60" step="1" value="18" />
+    </div>
+    <div class="control-row">
+      <label>Kierunek wiatru <span id="val-wind-dir">90°</span></label>
+      <input id="sl-wind-dir" type="range" min="0" max="359" step="1" value="90" />
+    </div>
+    <div class="control-row">
+      <label>Wilgotność (RH) <span id="val-rh">28%</span></label>
+      <input id="sl-rh" type="range" min="8" max="85" step="1" value="28" />
+    </div>
+    <div class="control-row">
+      <label>Jakość grafiki</label>
+      <select id="sel-quality">
+        <option value="auto" selected>Auto-FPS</option>
+        <option value="ultra">Ultra (Bloom + 9k drzew)</option>
+        <option value="high">Wysoka</option>
+        <option value="medium">Średnia</option>
+        <option value="low">Niska</option>
+      </select>
+    </div>
+    <button id="btn-lightning" class="btn-action">⚡ Wywołaj piorun</button>
+  </aside>
+
+  <!-- PRAWY PANEL TAKTYCZNY -->
+  <aside id="right-panel" class="panel">
+    <div class="section-title">MINIMAPA TAKTYCZNA <span class="hint">(klik = przesuń kamerę)</span></div>
+    <div class="minimap-wrap">
+      <canvas id="minimap-canvas" width="224" height="224"></canvas>
+      <div id="wind-compass" title="Kierunek wiatru">↑</div>
+    </div>
+
+    <div id="mission-box" class="info-card">
+      <div class="card-header">
+        <span id="mission-title">Laboratorium (Sandbox)</span>
+        <span id="mission-budget" class="budget-pill">∞ pkt</span>
+      </div>
+      <p id="mission-desc">Testuj fizykę 3 warstw paliwa, pirokonwekcję, przerzuty żagwi oraz Active Tile Chunking w Web Workerze.</p>
+      <div id="mission-progress-wrap" class="hidden">
+        <div class="progress-label">
+          <span>Ocalałe obiekty: <strong id="stat-buildings">0/0</strong></span>
+          <span>Pozostało: <strong id="stat-remaining">03:00</strong></span>
+        </div>
+        <div class="progress-bar"><div id="mission-progress"></div></div>
+      </div>
+    </div>
+
+    <div id="forecast-box" class="info-card">
+      <div class="card-header">
+        <span>PROGNOZA POGODY</span>
+        <span id="forecast-event" class="tag-calm">Stabilnie</span>
+      </div>
+      <div id="forecast-text" class="small-text">Brak gwałtownych zmian wiatru.</div>
+    </div>
+
+    <div id="inspector-box" class="info-card">
+      <div class="card-header">
+        <span>TELEMETRIA KOMÓRKI</span>
+        <span id="insp-tile" class="mono-tag">Kafel —</span>
+      </div>
+      <div id="insp-content" class="inspector-grid">
+        <div>Ściółka: <strong id="insp-tg">—</strong></div>
+        <div>Podszyt: <strong id="insp-tu">—</strong></div>
+        <div>Korony: <strong id="insp-tc">—</strong></div>
+        <div>Wilgoć: <strong id="insp-m">—</strong></div>
+        <div>Paliwo: <strong id="insp-f">—</strong></div>
+        <div>Wiatr 3D: <strong id="insp-w">—</strong></div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- KOMUNIKAT RADIOWY -->
+  <div id="toast" class="toast hidden"></div>
+
+  <!-- MODAL WYBORU MISJI -->
+  <div id="menu-modal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h1>PYROSIM 3D</h1>
+          <p class="subtitle">Symulator pożarów lasu • 224×224 Termodynamika 3-warstwowa • Inline Blob Worker + Active Tile Chunking</p>
+        </div>
+        <button id="btn-close-menu" class="btn-icon">✕</button>
+      </div>
+
+      <div class="mission-grid">
+        <div class="mission-card" data-mission="sandbox">
+          <div class="m-tag">SANDBOX</div>
+          <h3>Laboratorium Fizyczne</h3>
+          <p>Nieograniczony budżet, pełna kontrola pogody, inspekcja kafli CPU, kamera FLIR i testy ognia zaporowego.</p>
+          <ul>
+            <li>Teren: Górzysta dolina z rzeką</li>
+            <li>Start: Brak ognia (dowolne podpalanie)</li>
+          </ul>
+          <button class="btn-primary">Uruchom Laboratorium</button>
+        </div>
+
+        <div class="mission-card" data-mission="village">
+          <div class="m-tag warn">MISJA 1</div>
+          <h3>Obrona Osady „Bór”</h3>
+          <p>Silny wiatr pcha pożar w stronę 6 zabudowań za rzeką. Żagwie potrafią przeskoczyć wodę — pilnuj przyczółka!</p>
+          <ul>
+            <li>Cel: Ocal min. 4/6 budynków przez 3 min</li>
+            <li>Budżet: 1200 pkt (+ pasywna regeneracja)</li>
+          </ul>
+          <button class="btn-primary">Rozpocznij Misję 1</button>
+        </div>
+
+        <div class="mission-card" data-mission="canyon">
+          <div class="m-tag danger">MISJA 2</div>
+          <h3>Tartak w Wąwozie</h3>
+          <p>Ogień u podnóża stromego zbocza rozpędza się przez efekt kominowy. Wykorzystaj ogień zaporowy i retardant.</p>
+          <ul>
+            <li>Cel: Ocal tartak na szczycie przez 3 min</li>
+            <li>Budżet: 1100 pkt • Susza RH 16%</li>
+          </ul>
+          <button class="btn-primary">Rozpocznij Misję 2</button>
+        </div>
+
+        <div class="mission-card" data-mission="storm">
+          <div class="m-tag storm">MISJA 3</div>
+          <h3>Sucha Burza nad Rezerwatem</h3>
+          <p>Cykliczne uderzenia piorunów i nagłe zmiany kierunku wiatru. Ogranicz obszar spalonego starodrzewu.</p>
+          <ul>
+            <li>Cel: Zachowaj &gt;65% lasu przez 3:30 min</li>
+            <li>Budżet: 1400 pkt • Dynamiczne pioruny</li>
+          </ul>
+          <button class="btn-primary">Rozpocznij Misję 3</button>
+        </div>
+      </div>
+
+      <div class="controls-legend">
+        <span><strong>LPM:</strong> Użyj narzędzia (ciągnij dla pasa ppoż.)</span>
+        <span><strong>PPM / Shift+LPM:</strong> Obrót kamery</span>
+        <span><strong>Scroll:</strong> Zoom</span>
+        <span><strong>WASD:</strong> Przesuwanie</span>
+        <span><strong>1–6:</strong> Narzędzia</span>
+        <span><strong>Spacja:</strong> Pauza</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL PODSUMOWANIA MISJI -->
+  <div id="summary-modal" class="modal-backdrop hidden">
+    <div class="modal-card summary-card">
+      <div class="grade-circle" id="sum-grade">A</div>
+      <h2 id="sum-title">Akcja zakończona</h2>
+      <p id="sum-desc" class="subtitle"></p>
+      <div class="summary-stats">
+        <div><span>Spalony obszar</span><strong id="sum-burned">0%</strong></div>
+        <div><span>Ocalałe obiekty</span><strong id="sum-buildings">—</strong></div>
+        <div><span>Szczytowa moc</span><strong id="sum-peak">0 MW</strong></div>
+        <div><span>Śr. krok Workera</span><strong id="sum-worker">0 ms</strong></div>
+      </div>
+      <div class="summary-actions">
+        <button id="btn-sum-retry" class="btn-primary">Powtórz misję</button>
+        <button id="btn-sum-menu" class="btn-small">Wybór misji</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
