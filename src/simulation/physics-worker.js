@@ -8,7 +8,12 @@ import { createState, inspectCell, updateEnvironment } from './state.js';
 let state;
 let epoch;
 
-self.onmessage = ({ data: message }) => {
+self.onmessage = (event) => {
+  const trustedOrigin = self.location?.origin;
+  const origin = event.origin;
+  if (trustedOrigin && origin && origin !== 'null' && origin !== trustedOrigin) return;
+
+  const message = event.data;
   if (message.type === 'init') {
     epoch = message.epoch;
     state = createState(message);
