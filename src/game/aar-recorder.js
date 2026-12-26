@@ -19,6 +19,8 @@ export function createAarRecorder({ interval = DEFAULT_INTERVAL, maxFrames = MAX
   let nextCapture = 0;
   let stepInterval = interval;
   let lastSample = null;
+  let peakPowerMW = 0;
+  let peakSpreadRateHaMin = 0;
 
   function reset() {
     samples = [];
@@ -26,6 +28,8 @@ export function createAarRecorder({ interval = DEFAULT_INTERVAL, maxFrames = MAX
     nextCapture = 0;
     stepInterval = interval;
     lastSample = null;
+    peakPowerMW = 0;
+    peakSpreadRateHaMin = 0;
   }
 
   function pushEntry(elapsed, stats, captureFrame) {
@@ -39,6 +43,8 @@ export function createAarRecorder({ interval = DEFAULT_INTERVAL, maxFrames = MAX
       burnedHa: stats.burnedHa ?? 0,
       spreadRateHaMin
     };
+    if (sample.powerMW > peakPowerMW) peakPowerMW = sample.powerMW;
+    if (sample.spreadRateHaMin > peakSpreadRateHaMin) peakSpreadRateHaMin = sample.spreadRateHaMin;
     samples.push(sample);
     lastSample = sample;
 
@@ -72,18 +78,11 @@ export function createAarRecorder({ interval = DEFAULT_INTERVAL, maxFrames = MAX
   }
 
   function summarize() {
-    let peakPowerMW = 0;
-    let peakSpreadRateHaMin = 0;
     let spreadSum = 0;
     let spreadCount = 0;
-    for (let i = 0; i < samples.length; i++) {
-      const sample = samples[i];
-      if (sample.powerMW > peakPowerMW) peakPowerMW = sample.powerMW;
-      if (sample.spreadRateHaMin > peakSpreadRateHaMin) peakSpreadRateHaMin = sample.spreadRateHaMin;
-      if (i > 0) {
-        spreadSum += sample.spreadRateHaMin;
-        spreadCount++;
-      }
+    for (let i = 1; i < samples.length; i++) {
+      spreadSum += samples[i].spreadRateHaMin;
+      spreadCount++;
     }
     return {
       samples: [...samples],

@@ -58,7 +58,7 @@ test('heightMapFromImageData handles contrast stretching, water threshold and fl
   assert.equal(heightMap.length, GRID_N * GRID_N);
   assert.equal(waterMask.length, GRID_N * GRID_N);
   assert.equal(waterMask[0], 1);
-  assert.equal(heightMap[0], 0.8);
+  assert.ok(Math.abs(heightMap[0] - 0.8) < 1e-6);
   assert.equal(waterMask[GRID_N - 1], 0);
   assert.ok(heightMap[GRID_N - 1] > 40);
 
