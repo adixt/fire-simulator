@@ -4,8 +4,10 @@ import { createLightning, createStorm } from './game/storm.js';
 import { createTools } from './game/tools.js';
 import { createAircraft } from './render/aircraft.js';
 import { createBuildings } from './render/buildings.js';
+import { createDropPreview } from './render/drop-preview.js';
 import { createFlames } from './render/flames.js';
 import { createForest } from './render/forest.js';
+import { createLightningEffect } from './render/lightning.js';
 import { createParticles } from './render/particles.js';
 import { createQualityController } from './render/quality.js';
 import { createSimulationTextures } from './render/simulation-textures.js';
@@ -45,6 +47,8 @@ export function startSimulator(canvas, minimapCanvas) {
   const { scene, camera } = viewport;
   const sampleHeight = (x, z) => sampleHeightWorld(world, x, z);
   const terrain = createTerrain(scene, uniforms);
+  const dropPreview = createDropPreview(scene, sampleHeight);
+  const lightning = createLightningEffect(scene, sampleHeight);
   const forest = createForest(scene, uniforms, worker.queue);
   const buildings = createBuildings(scene);
   const flames = createFlames(scene, uniforms);
@@ -56,13 +60,13 @@ export function startSimulator(canvas, minimapCanvas) {
   const minimap = createMinimap(minimapCanvas, {
     onNavigate: (x, z) => viewport.moveTarget(x, sampleHeight(x, z), z)
   });
-  const useTool = createTools({
+  const tools = createTools({
     spend: mission.spend, queue: worker.queue, inspect: worker.inspect,
     spawnAircraft: aircraft.spawnAircraftDrop, spawnSmoke: particles.spawnSmoke, showToast: hud.showToast, playTone
   });
   const storm = createStorm({
     onLightning(action) {
-      worker.queue(action);
+      strikeLightning(action);
       hud.showToast('⚡ Sucha burza! Nowe uderzenie pioruna!');
       playTone(135, 35, 0.9, 'sawtooth', 0.18);
     },
@@ -71,9 +75,9 @@ export function startSimulator(canvas, minimapCanvas) {
       updateWeather();
     }
   });
-  const keysHeld = bindMapInput(canvas, {
+  const { keysHeld, cancelGesture } = bindMapInput(canvas, {
     scene, camera, getTerrain: () => terrain.mesh, getTool: () => activeTool,
-    useTool: (point, isDrag) => useTool(activeTool, point, isDrag), selectTool, togglePause
+    useTool: tools.use, airDrop: tools.airDrop, dropPreview, selectTool, togglePause
   });
 
   hud.bind({
@@ -83,11 +87,12 @@ export function startSimulator(canvas, minimapCanvas) {
       return timeScale;
     },
     toggleAudio: () => audio.toggle(),
+    setVolume: volume => audio.setVolume(volume),
     resetMission: () => startMission(mission.scenario.id),
     retryMission: () => chooseMission(mission.scenario.id),
     chooseMission,
     triggerLightning() {
-      worker.queue(createLightning(24));
+      strikeLightning(createLightning(24));
       hud.showToast('⚡ Uderzenie pioruna w lesie!');
       playTone(140, 38, 0.9, 'sawtooth', 0.2);
     },
@@ -98,20 +103,30 @@ export function startSimulator(canvas, minimapCanvas) {
     minimap.draw(world, textures, mission.buildings, view);
   }
 
+  function strikeLightning(action) {
+    worker.queue(action);
+    lightning.strike(action.gx, action.gz);
+  }
+
   function onSnapshot(snapshot) {
     textures.upload(snapshot);
     for (const event of snapshot.stats.spottingEvents) particles.spawnSpottingEmber(event, sampleHeight);
     for (const event of snapshot.stats.fallingEvents) forest.triggerTreeFall(event);
-    for (const index of mission.recordSnapshot(snapshot)) {
-      buildings.markDestroyed(index);
+    const { destroyedIndices, newAlerts } = mission.recordSnapshot(snapshot);
+    for (const index of destroyedIndices) buildings.markDestroyed(index);
+    if (destroyedIndices.length) {
       hud.showToast('⚠️ Obiekt spłonął! Wzmocnij obronę!');
       playTone(420, 160, 0.45, 'sawtooth', 0.14);
+    } else if (newAlerts) {
+      hud.showToast(newAlerts === 1 ? '⚠️ Ogień zbliża się do obiektu!' : '⚠️ Ogień zbliża się do kilku obiektów!');
+      playTone(650, 435, 0.32, 'triangle', 0.12);
     }
     flames.update(textures, sampleHeight, quality.effective);
     drawMinimap();
   }
 
   function selectTool(tool) {
+    if (tool !== activeTool) cancelGesture();
     activeTool = tool;
     hud.selectTool(tool);
   }
@@ -119,6 +134,7 @@ export function startSimulator(canvas, minimapCanvas) {
   function selectView(mode) {
     view = mode;
     uniforms.uViewMode.value = VIEW_MODES[mode];
+    viewport.setThermalView(mode === 'flir');
     windArrows.setVisible(mode === 'wind');
     particles.setSmokeVisible(mode !== 'flir');
     hud.selectView(mode);
@@ -147,14 +163,19 @@ export function startSimulator(canvas, minimapCanvas) {
 
   function startMission(id) {
     const scenario = mission.start(id);
+    cancelGesture();
     storm.reset();
     aircraft.clear();
+    lightning.clear();
     particles.clear();
+    textures.clear();
+    flames.mesh.count = 0;
 
     world = generateWorldData(scenario);
     terrain.build(world, sampleHeight);
     forest.build(scenario, world, sampleHeight, quality.effective);
     buildings.build(scenario.buildings, sampleHeight);
+    drawMinimap();
 
     hud.showMission(scenario);
     hud.showTelemetry(mission, quality);
@@ -168,6 +189,8 @@ export function startSimulator(canvas, minimapCanvas) {
     const rawDt = Math.min(0.05, (now - previousTime) * 0.001);
     previousTime = now;
     viewport.updateCamera(rawDt, keysHeld);
+    buildings.updateAlerts(mission.buildings, now);
+    lightning.update(rawDt);
 
     if (!paused) {
       const simDt = rawDt * timeScale;

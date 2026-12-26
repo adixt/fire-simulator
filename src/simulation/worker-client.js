@@ -59,6 +59,7 @@ export function createWorkerClient({ onSnapshot, onInspect, onError }) {
       slopeX: world.slopeX,
       slopeZ: world.slopeZ,
       riverMask: world.riverMask,
+      roadMask: world.roadMask,
       speciesMap: world.speciesMap,
       fuelG: world.fuelG,
       fuelU: world.fuelU,

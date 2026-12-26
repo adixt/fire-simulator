@@ -1,7 +1,8 @@
-import { T_AMB, clamp } from './physics-utils.js';
+import { clamp } from './physics-utils.js';
+import { T_AMB, SURFACE_TEMPERATURE_SPAN, CROWN_TEMPERATURE_SPAN } from './temperature.js';
 
 export function encodeSnapshot(state, { stateBuf, crownBuf, windBuf, tileBuf }) {
-  const { NN, FNN, CELL, Tg, Tu, Tc, Mg, Fg, Fc, riverMask, charMap, retardant, vx, vz, wz, vort, tileActive } = state;
+  const { NN, FNN, CELL, Tg, Tu, Tc, Mg, Fg, Fc, riverMask, roadMask, charMap, retardant, vx, vz, wz, vort, tileActive } = state;
   const stateRGBA = new Uint8Array(stateBuf);
   const crownRGBA = new Uint8Array(crownBuf);
   const windRGBA = new Uint8Array(windBuf);
@@ -11,19 +12,19 @@ export function encodeSnapshot(state, { stateBuf, crownBuf, windBuf, tileBuf }) 
 
   for (let i = 0; i < NN; i++) {
     const o = i * 4;
-    if (!riverMask[i]) {
+    if (!riverMask[i] && !roadMask[i]) {
       totalLandCells++;
       if (charMap[i] > 0.42) burnedCells++;
     }
     const maxT = Math.max(Tg[i], Tu[i]);
-    stateRGBA[o]     = clamp(((maxT - T_AMB) / 1000) * 255, 0, 255) | 0;
+    stateRGBA[o]     = clamp(((maxT - T_AMB) / SURFACE_TEMPERATURE_SPAN) * 255, 0, 255) | 0;
     stateRGBA[o + 1] = clamp(charMap[i] * 255, 0, 255) | 0;
     stateRGBA[o + 2] = clamp(Mg[i] * 255, 0, 255) | 0;
     stateRGBA[o + 3] = clamp(retardant[i] * 255, 0, 255) | 0;
 
-    crownRGBA[o]     = clamp(((Tc[i] - T_AMB) / 1050) * 255, 0, 255) | 0;
+    crownRGBA[o]     = clamp(((Tc[i] - T_AMB) / CROWN_TEMPERATURE_SPAN) * 255, 0, 255) | 0;
     crownRGBA[o + 1] = clamp(Fc[i] * 255, 0, 255) | 0;
-    crownRGBA[o + 2] = clamp(((Tg[i] - T_AMB) / 1000) * 255, 0, 255) | 0;
+    crownRGBA[o + 2] = clamp(((Tg[i] - T_AMB) / SURFACE_TEMPERATURE_SPAN) * 255, 0, 255) | 0;
     crownRGBA[o + 3] = clamp(Fg[i] * 255, 0, 255) | 0;
   }
 

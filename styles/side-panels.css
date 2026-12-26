@@ -109,6 +109,36 @@
   color: #d6f8ff;
 }
 
+.flir-legend {
+  margin-top: 10px;
+  font-size: 11px;
+}
+
+.flir-legend p {
+  margin-bottom: 5px;
+  color: var(--muted);
+}
+
+.flir-colors {
+  height: 9px;
+  border-radius: 4px;
+}
+
+.flir-ticks {
+  position: relative;
+  height: 16px;
+  margin-top: 4px;
+  font: 10px var(--font-mono);
+}
+
+.flir-ticks span {
+  position: absolute;
+  transform: translateX(-50%);
+}
+
+.flir-ticks span:first-child { transform: none; }
+.flir-ticks span:last-child { transform: translateX(-100%); }
+
 /* SLIDERS */
 .control-row {
   margin-bottom: 9px;

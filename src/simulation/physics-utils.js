@@ -1,4 +1,4 @@
-export const T_AMB = 22.0;
+export { T_AMB } from './temperature.js';
 
 export function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
 

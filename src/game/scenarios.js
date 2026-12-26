@@ -30,8 +30,8 @@ export const MISSIONS = {
     duration: 180,
     minBuildings: 4,
     buildings: [
-      { x: 64, z: -26 }, { x: 76, z: -12 }, { x: 68, z: 4 },
-      { x: 84, z: 14 }, { x: 60, z: 24 }, { x: 78, z: 32 }
+      { type: 'cabin', x: 64, z: -26 }, { type: 'cabin', x: 76, z: -12 }, { type: 'cabin', x: 68, z: 4 },
+      { type: 'tower', x: 84, z: 14 }, { type: 'cabin', x: 60, z: 24 }, { type: 'tank', x: 78, z: 32 }
     ],
     initialFires: [{ x: -88, z: -14, r: 9 }, { x: -82, z: 16, r: 8 }],
     storm: false,
@@ -51,7 +51,7 @@ export const MISSIONS = {
     duration: 180,
     minBuildings: 2,
     buildings: [
-      { x: 74, z: -10 }, { x: 84, z: 0 }, { x: 74, z: 12 }
+      { type: 'sawmill', x: 74, z: -10 }, { type: 'cabin', x: 84, z: 0 }, { type: 'tank', x: 74, z: 12 }
     ],
     initialFires: [{ x: -75, z: 20, r: 10 }],
     storm: false,
@@ -70,7 +70,7 @@ export const MISSIONS = {
     regen: 18,
     duration: 210,
     minForestPct: 65,
-    buildings: [{ x: 10, z: -12 }, { x: 22, z: -4 }],
+    buildings: [{ type: 'tower', x: 10, z: -12 }, { type: 'tank', x: 15, z: -4 }],
     initialFires: [{ x: -62, z: -54, r: 7 }],
     storm: true,
     canyon: false

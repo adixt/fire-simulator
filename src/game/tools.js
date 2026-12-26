@@ -1,3 +1,4 @@
+import { createDropRoute } from './air-drop.js';
 import { worldToGrid } from '../world/coordinates.js';
 
 const TOOL_COSTS = { water: 120, retardant: 220, firebreak: 60, truck: 40 };
@@ -9,10 +10,12 @@ export function createTools({ spend, queue, inspect, spawnAircraft, spawnSmoke, 
     return false;
   }
 
-  function airDrop(type, point, isDrag, message) {
-    if (isDrag || !charge(TOOL_COSTS[type])) return;
-    spawnAircraft(point.x, point.z, type);
-    showToast(message);
+  function airDrop(type, point, end) {
+    if (!charge(TOOL_COSTS[type])) return;
+    spawnAircraft(createDropRoute(point, end), type);
+    showToast(type === 'water'
+      ? '✈️ Samolot gaśniczy na kursie zrzutu wody!'
+      : '🛩️ Samolot na kursie zrzutu retardantu Phos-Chek!');
   }
 
   const actions = {
@@ -22,12 +25,6 @@ export function createTools({ spend, queue, inspect, spawnAircraft, spawnSmoke, 
     ignite(_point, isDrag, cell) {
       queue({ action: 'ignite', ...cell, radius: 5, strength: 1 });
       if (!isDrag) showToast('🔥 Wzniecono ogień / ogień zaporowy.');
-    },
-    water(point, isDrag) {
-      airDrop('water', point, isDrag, '✈️ Samolot gaśniczy na kursie zrzutu wody!');
-    },
-    retardant(point, isDrag) {
-      airDrop('retardant', point, isDrag, '🛩️ Zrzut czerwonego retardantu Phos-Chek!');
     },
     firebreak(_point, isDrag, cell) {
       if (!charge(isDrag ? 8 : TOOL_COSTS.firebreak)) return;
@@ -41,5 +38,8 @@ export function createTools({ spend, queue, inspect, spawnAircraft, spawnSmoke, 
     }
   };
 
-  return (tool, point, isDrag) => actions[tool](point, isDrag, worldToGrid(point.x, point.z));
+  return {
+    airDrop,
+    use: (tool, point, isDrag) => actions[tool](point, isDrag, worldToGrid(point.x, point.z))
+  };
 }

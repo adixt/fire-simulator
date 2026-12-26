@@ -32,9 +32,22 @@ export function createSimulationTextures(initial) {
     state.needsUpdate = crown.needsUpdate = wind.needsUpdate = tiles.needsUpdate = true;
   }
 
+  function clear() {
+    state.image.data.fill(0);
+    crown.image.data.fill(0);
+    tiles.image.data.fill(0);
+    const windData = wind.image.data;
+    for (let i = 0; i < windData.length; i += 4) {
+      windData[i] = windData[i + 1] = windData[i + 3] = 127;
+      windData[i + 2] = 0;
+    }
+    state.needsUpdate = crown.needsUpdate = wind.needsUpdate = tiles.needsUpdate = true;
+  }
+
   return {
     uniforms,
     upload,
+    clear,
     get stateData() { return state.image.data; },
     get crownData() { return crown.image.data; },
     get windData() { return wind.image.data; },

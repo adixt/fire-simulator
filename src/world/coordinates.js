@@ -1,4 +1,4 @@
-import { GRID_N, HALF_WORLD, WORLD_SIZE } from '../config.js';
+import { CELL_SIZE, GRID_N, HALF_WORLD, WORLD_SIZE } from '../config.js';
 
 export function sampleHeightWorld(worldData, wx, wz) {
   if (!worldData) return 0;
@@ -20,4 +20,8 @@ export function worldToGrid(wx, wz) {
     gx: Math.max(0, Math.min(GRID_N - 1, Math.floor(((wx + HALF_WORLD) / WORLD_SIZE) * GRID_N))),
     gz: Math.max(0, Math.min(GRID_N - 1, Math.floor(((wz + HALF_WORLD) / WORLD_SIZE) * GRID_N)))
   };
+}
+
+export function gridToWorld(gx, gz) {
+  return { x: -HALF_WORLD + (gx + 0.5) * CELL_SIZE, z: -HALF_WORLD + (gz + 0.5) * CELL_SIZE };
 }

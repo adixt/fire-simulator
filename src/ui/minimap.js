@@ -23,6 +23,8 @@ export function createMinimap(miniCanvas, { onNavigate }) {
         d[o + 3] = 255;
       } else if (ret > 50) {
         d[o] = 205; d[o + 1] = 48; d[o + 2] = 42; d[o + 3] = 255;
+      } else if (worldData.roadMask[i]) {
+        d[o] = 158; d[o + 1] = 132; d[o + 2] = 102; d[o + 3] = 255;
       } else if (ch > 65) {
         d[o] = 36; d[o + 1] = 34; d[o + 2] = 34; d[o + 3] = 255;
       } else {
@@ -49,7 +51,15 @@ export function createMinimap(miniCanvas, { onNavigate }) {
 
     for (const b of buildingStates) {
       const { gx, gz } = worldToGrid(b.x, b.z);
-      miniCtx.fillStyle = b.destroyed ? '#ff3b3b' : '#38f59d';
+      if (b.threatened) {
+        const pulse = (Math.sin(performance.now() * 0.007) + 1) / 2;
+        miniCtx.beginPath();
+        miniCtx.arc(gx + 0.5, gz + 0.5, 5 + pulse * 2.5, 0, Math.PI * 2);
+        miniCtx.strokeStyle = `rgba(255, 188, 70, ${0.5 + pulse * 0.5})`;
+        miniCtx.lineWidth = 1.5;
+        miniCtx.stroke();
+      }
+      miniCtx.fillStyle = b.destroyed ? '#ff3b3b' : b.threatened ? '#ffbc46' : '#38f59d';
       miniCtx.fillRect(gx - 2, gz - 2, 5, 5);
     }
   }

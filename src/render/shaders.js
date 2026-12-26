@@ -1,3 +1,5 @@
+import { FLIR_GLSL } from './flir-palette.js';
+
 export const GLSL_UTILS = `
 vec3 blackbody(float tNorm) {
   float t = clamp(tNorm, 0.0, 1.0);
@@ -13,18 +15,7 @@ vec3 blackbody(float tNorm) {
   return mix(c3, c4, (x - 0.88) / 0.12);
 }
 
-vec3 flirIronbow(float t) {
-  t = clamp(t, 0.0, 1.0);
-  vec3 c0 = vec3(0.03, 0.02, 0.14);
-  vec3 c1 = vec3(0.32, 0.04, 0.48);
-  vec3 c2 = vec3(0.82, 0.16, 0.25);
-  vec3 c3 = vec3(0.98, 0.66, 0.08);
-  vec3 c4 = vec3(1.15, 1.15, 1.08);
-  if (t < 0.25) return mix(c0, c1, t * 4.0);
-  if (t < 0.50) return mix(c1, c2, (t - 0.25) * 4.0);
-  if (t < 0.78) return mix(c2, c3, (t - 0.50) / 0.28);
-  return mix(c3, c4, (t - 0.78) / 0.22);
-}
+${FLIR_GLSL}
 
 float hash21(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));

@@ -3,6 +3,8 @@ import { worldToGrid } from '../world/coordinates.js';
 import { MISSIONS } from './scenarios.js';
 
 const INITIAL_STATS = { physicsMs: 0, activeTiles: 0, totalPowerMW: 0, burnedPct: 0, burnedHa: 0 };
+const ALERT_ON_TEMPERATURE = 160;
+const ALERT_OFF_TEMPERATURE = 120;
 
 export function createMission() {
   let scenario = MISSIONS.sandbox;
@@ -17,7 +19,7 @@ export function createMission() {
 
   function start(id) {
     scenario = MISSIONS[id] ?? MISSIONS.sandbox;
-    buildings = scenario.buildings.map(({ x, z }) => ({ x, z, hp: 100, destroyed: false }));
+    buildings = scenario.buildings.map(building => ({ ...building, hp: 100, destroyed: false, threatened: false }));
     buildingCells = buildings.map(({ x, z }) => {
       const { gx, gz } = worldToGrid(x, z);
       return gz * GRID_N + gx;
@@ -43,20 +45,28 @@ export function createMission() {
     averageWorkerMs = averageWorkerMs === 0 ? stats.physicsMs : averageWorkerMs * 0.9 + stats.physicsMs * 0.1;
 
     const destroyedIndices = [];
-    if (!snapshot.buildingTemps) return destroyedIndices;
+    let newAlerts = 0;
+    if (!snapshot.buildingTemps) return { destroyedIndices, newAlerts };
 
     for (const [index, building] of buildings.entries()) {
+      if (building.destroyed) continue;
       const temperature = snapshot.buildingTemps[index];
-      if (building.destroyed || temperature <= 260) continue;
 
-      building.hp -= (temperature - 240) * 0.035;
+      if (temperature > 260) building.hp -= (temperature - 240) * 0.035;
       if (building.hp <= 0) {
         building.destroyed = true;
+        building.threatened = false;
         destroyedIndices.push(index);
+        continue;
       }
+
+      const previous = building.threatened;
+      const nearby = snapshot.nearbyTemps?.[index] ?? temperature;
+      building.threatened = nearby >= (previous ? ALERT_OFF_TEMPERATURE : ALERT_ON_TEMPERATURE);
+      if (building.threatened && !previous) newAlerts++;
     }
 
-    return destroyedIndices;
+    return { destroyedIndices, newAlerts };
   }
 
   function advance(simDt, rawDt) {

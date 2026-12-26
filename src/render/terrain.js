@@ -19,14 +19,17 @@ export function createTerrain(scene, sharedUniforms) {
 
     const pos = geom.attributes.position;
     const riverAttr = new Float32Array(pos.count);
+    const roadAttr = new Float32Array(pos.count);
     for (let i = 0; i < pos.count; i++) {
       const wx = pos.getX(i);
       const wz = pos.getZ(i);
       pos.setY(i, sampleHeightWorld(wx, wz));
       const { gx, gz } = worldToGrid(wx, wz);
       riverAttr[i] = worldData.riverMask[gz * GRID_N + gx];
+      roadAttr[i] = worldData.roadMask[gz * GRID_N + gx];
     }
     geom.setAttribute('aRiver', new THREE.BufferAttribute(riverAttr, 1));
+    geom.setAttribute('aRoad', new THREE.BufferAttribute(roadAttr, 1));
     geom.computeVertexNormals();
 
     const mat = new THREE.ShaderMaterial({
@@ -38,14 +41,17 @@ export function createTerrain(scene, sharedUniforms) {
       },
       vertexShader: `
         attribute float aRiver;
+        attribute float aRoad;
         varying vec3 vWorldPos;
         varying vec3 vNormal;
         varying float vRiver;
+        varying float vRoad;
         void main() {
           vec4 wp = modelMatrix * vec4(position, 1.0);
           vWorldPos = wp.xyz;
           vNormal = normalize(mat3(modelMatrix) * normal);
           vRiver = aRiver;
+          vRoad = aRoad;
           gl_Position = projectionMatrix * viewMatrix * wp;
         }
       `,
@@ -64,6 +70,7 @@ export function createTerrain(scene, sharedUniforms) {
         varying vec3 vWorldPos;
         varying vec3 vNormal;
         varying float vRiver;
+        varying float vRoad;
 
         ${GLSL_UTILS}
 
@@ -73,17 +80,12 @@ export function createTerrain(scene, sharedUniforms) {
           vec4 cr = texture2D(uCrownTex, uv);
           vec4 wn = texture2D(uWindTex, uv);
 
-          float temp = max(st.r, cr.r * 0.85);
           float charred = st.g;
           float moist = st.b;
           float ret = st.a;
 
           if (uViewMode == 1) {
-            float flirT = clamp(temp * 1.35 + (vRiver > 0.5 ? -0.06 : 0.04), 0.0, 1.0);
-            vec3 col = flirIronbow(flirT);
-            float contour = smoothstep(0.93, 0.99, abs(sin(vWorldPos.y * 1.15)));
-            col = mix(col, vec3(0.25, 0.4, 0.55), contour * 0.2);
-            gl_FragColor = vec4(col, 1.0);
+            gl_FragColor = vec4(flirIronbow(decodeTemperature(st.r, cr.r)), 1.0);
             return;
           }
 
@@ -98,6 +100,9 @@ export function createTerrain(scene, sharedUniforms) {
             float wave = sin(vWorldPos.z * 0.65 + uTime * 2.4) * 0.04;
             col = vec3(0.08, 0.26, 0.42) + wave;
           } else {
+            float gravel = hash21(floor(vWorldPos.xz * 4.0));
+            vec3 roadCol = mix(vec3(0.35, 0.29, 0.22), vec3(0.50, 0.43, 0.34), gravel);
+            col = mix(col, roadCol, smoothstep(0.2, 0.75, vRoad));
             col = mix(col, vec3(0.76, 0.14, 0.10), clamp(ret * 0.85, 0.0, 0.85));
             float ashNoise = hash21(floor(vWorldPos.xz * 1.8));
             vec3 charCol = mix(vec3(0.05, 0.045, 0.045), vec3(0.22, 0.21, 0.20), ashNoise * 0.45);

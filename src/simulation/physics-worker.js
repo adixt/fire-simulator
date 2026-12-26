@@ -1,8 +1,9 @@
 import { applyAction } from './actions.js';
+import { measureBuildingHeat } from './building-heat.js';
 import { stepFire } from './fire.js';
 import { stepFluid } from './fluid.js';
 import { encodeSnapshot } from './snapshot.js';
-import { createState, inspectCell, measureBuildingTemperatures, updateEnvironment } from './state.js';
+import { createState, inspectCell, updateEnvironment } from './state.js';
 
 let state;
 let epoch;
@@ -38,10 +39,10 @@ function updateSimulation({ dt, actions, buildingCells, stateBuf, crownBuf, wind
   const buffers = { stateBuf, crownBuf, windBuf, tileBuf };
   const burned = encodeSnapshot(state, buffers);
   const stats = { ...fire, ...burned, physicsMs: performance.now() - start };
-  const buildingTemps = measureBuildingTemperatures(state, buildingCells);
+  const buildingHeat = measureBuildingHeat(state, buildingCells);
 
   self.postMessage(
-    { type: 'snapshot', epoch, stats, buildingTemps, ...buffers },
+    { type: 'snapshot', epoch, stats, ...buildingHeat, ...buffers },
     [stateBuf, crownBuf, windBuf, tileBuf]
   );
 }

@@ -25,7 +25,7 @@ export function createForest(scene, sharedUniforms, queueAction) {
       const wz = (rand() - 0.5) * (WORLD_SIZE - 8);
       const { gx, gz } = worldToGrid(wx, wz);
       const idx = gz * GRID_N + gx;
-      if (worldData.riverMask[idx]) continue;
+      if (worldData.riverMask[idx] || worldData.roadMask[idx]) continue;
 
       let nearB = false;
       for (const b of currentMission.buildings) {
@@ -147,7 +147,8 @@ export function createForest(scene, sharedUniforms, queueAction) {
           if (uIsCrown > 0.5 && fuelC < 0.06) discard;
 
           if (uViewMode == 1) {
-            gl_FragColor = vec4(flirIronbow(clamp(temp * 1.4 + 0.06, 0.0, 1.0)), 1.0);
+            float thermal = uIsCrown > 0.5 ? decodeTemperature(0.0, cr.r) : decodeTemperature(st.r, 0.0);
+            gl_FragColor = vec4(flirIronbow(thermal), 1.0);
             return;
           }
 

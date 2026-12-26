@@ -50,6 +50,8 @@ export function createViewport(canvas) {
   const forwards = new THREE.Vector3();
   const right = new THREE.Vector3();
   const up = new THREE.Vector3(0, 1, 0);
+  let thermalView = false;
+  let useBloom = true;
 
   function updateCamera(rawDt, keysHeld) {
     const moveSpd = 95 * rawDt;
@@ -84,8 +86,15 @@ export function createViewport(canvas) {
   }
 
   function setQuality(quality) {
-    bloomPass.enabled = quality === 'ultra' || quality === 'high';
+    useBloom = quality === 'ultra' || quality === 'high';
+    bloomPass.enabled = useBloom && !thermalView;
     renderer.setPixelRatio(quality === 'low' ? 1 : Math.min(window.devicePixelRatio, quality === 'ultra' ? 2 : 1.5));
+  }
+
+  function setThermalView(enabled) {
+    thermalView = enabled;
+    bloomPass.enabled = useBloom && !thermalView;
+    renderer.toneMapping = thermalView ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
   }
 
   window.addEventListener('resize', () => {
@@ -95,5 +104,5 @@ export function createViewport(canvas) {
     composer.setSize(window.innerWidth, window.innerHeight);
   });
 
-  return { scene, camera, updateCamera, centerCamera, moveTarget, setHaze, setQuality, render: () => composer.render() };
+  return { scene, camera, updateCamera, centerCamera, moveTarget, setHaze, setQuality, setThermalView, render: () => composer.render() };
 }

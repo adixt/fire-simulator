@@ -1,7 +1,24 @@
 import { TILES_N } from '../config.js';
+import { FLIR_MAX, FLIR_STOPS, flirPosition } from '../render/flir-palette.js';
 
 const byId = id => document.getElementById(id);
 const setText = (id, value) => { byId(id).textContent = value; };
+
+function setupFlirLegend() {
+  const stops = FLIR_STOPS.map(({ color, temperature }) => `${color} ${flirPosition(temperature)}%`).join(', ');
+  const bar = byId('flir-colors');
+  bar.style.backgroundImage = `linear-gradient(to right, ${stops})`;
+  const linear = `linear-gradient(to right in srgb-linear, ${stops})`;
+  if (CSS.supports('background-image', linear)) bar.style.backgroundImage = linear;
+
+  const ticks = FLIR_STOPS.map(({ temperature }) => {
+    const label = document.createElement('span');
+    label.style.left = `${flirPosition(temperature)}%`;
+    label.textContent = temperature === FLIR_MAX ? `≥${temperature}` : String(temperature);
+    return label;
+  });
+  byId('flir-ticks').replaceChildren(...ticks);
+}
 
 function formatTime(seconds) {
   const minutes = String(Math.floor(seconds / 60)).padStart(2, '0');
@@ -17,6 +34,7 @@ export function createHud() {
   const humidity = byId('sl-rh');
   const menu = byId('menu-modal');
   const summary = byId('summary-modal');
+  setupFlirLegend();
 
   function showToast(message) {
     toast.textContent = message;
@@ -103,7 +121,16 @@ export function createHud() {
 
     byId('btn-pause').addEventListener('click', handlers.togglePause);
     byId('btn-speed').addEventListener('click', event => { event.currentTarget.textContent = `${handlers.cycleSpeed()}x`; });
-    byId('btn-audio').addEventListener('click', event => { event.currentTarget.textContent = handlers.toggleAudio() ? '🔊' : '🔇'; });
+    byId('btn-audio').addEventListener('click', event => {
+      const enabled = handlers.toggleAudio();
+      event.currentTarget.textContent = enabled ? '🔊' : '🔇';
+      event.currentTarget.setAttribute('aria-pressed', String(enabled));
+    });
+    byId('sl-volume').addEventListener('input', event => {
+      const volume = Number(event.currentTarget.value);
+      setText('val-volume', `${volume}%`);
+      handlers.setVolume(volume / 100);
+    });
     byId('btn-reset').addEventListener('click', handlers.resetMission);
     byId('btn-menu').addEventListener('click', () => menu.classList.remove('hidden'));
     byId('btn-close-menu').addEventListener('click', () => menu.classList.add('hidden'));
@@ -123,6 +150,9 @@ export function createHud() {
     bind, showToast, readWeather, showWeather, showMission, showSummary, showTelemetry, showInspection, showWindShift,
     setPaused: paused => setText('btn-pause', paused ? '▶' : '⏸'),
     selectTool: tool => document.querySelectorAll('.tool-btn').forEach(button => button.classList.toggle('active', button.dataset.tool === tool)),
-    selectView: view => document.querySelectorAll('.view-btn').forEach(button => button.classList.toggle('active', button.dataset.view === view))
+    selectView(view) {
+      document.querySelectorAll('.view-btn').forEach(button => button.classList.toggle('active', button.dataset.view === view));
+      byId('flir-legend').classList.toggle('hidden', view !== 'flir');
+    }
   };
 }

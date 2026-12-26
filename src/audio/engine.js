@@ -4,6 +4,8 @@ export class AudioEngine {
     this.enabled = false;
     this.fireGain = null;
     this.windGain = null;
+    this.masterGain = null;
+    this.volume = 1;
     this.crackleTimer = 0;
   }
 
@@ -11,6 +13,9 @@ export class AudioEngine {
     if (!this.ctx) {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       this.ctx = new AudioCtx();
+      this.masterGain = this.ctx.createGain();
+      this.masterGain.gain.value = 0;
+      this.masterGain.connect(this.ctx.destination);
       const bufSize = this.ctx.sampleRate * 2;
       const noiseBuf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
       const data = noiseBuf.getChannelData(0);
@@ -29,7 +34,7 @@ export class AudioEngine {
       fireFilter.frequency.value = 260;
       this.fireGain = this.ctx.createGain();
       this.fireGain.gain.value = 0;
-      fireSrc.connect(fireFilter).connect(this.fireGain).connect(this.ctx.destination);
+      fireSrc.connect(fireFilter).connect(this.fireGain).connect(this.masterGain);
       fireSrc.start();
 
       const windSrc = this.ctx.createBufferSource();
@@ -41,17 +46,28 @@ export class AudioEngine {
       windFilter.Q.value = 2.4;
       this.windGain = this.ctx.createGain();
       this.windGain.gain.value = 0;
-      windSrc.connect(windFilter).connect(this.windGain).connect(this.ctx.destination);
+      windSrc.connect(windFilter).connect(this.windGain).connect(this.masterGain);
       windSrc.start();
     }
 
     this.enabled = !this.enabled;
     if (this.enabled && this.ctx.state === 'suspended') this.ctx.resume();
+    this.updateMasterGain();
     if (!this.enabled) {
       this.fireGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.1);
       this.windGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.1);
     }
     return this.enabled;
+  }
+
+  setVolume(volume) {
+    this.volume = Math.max(0, Math.min(1, volume));
+    this.updateMasterGain();
+  }
+
+  updateMasterGain() {
+    if (!this.masterGain) return;
+    this.masterGain.gain.setTargetAtTime(this.enabled ? this.volume : 0, this.ctx.currentTime, 0.045);
   }
 
   update(powerMW, windSpeed, dt) {
@@ -77,7 +93,7 @@ export class AudioEngine {
     osc.frequency.exponentialRampToValueAtTime(140, this.ctx.currentTime + 0.035);
     g.gain.setValueAtTime(vol, this.ctx.currentTime);
     g.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.04);
-    osc.connect(g).connect(this.ctx.destination);
+    osc.connect(g).connect(this.masterGain);
     osc.start();
     osc.stop(this.ctx.currentTime + 0.045);
   }
@@ -91,7 +107,7 @@ export class AudioEngine {
     osc.frequency.exponentialRampToValueAtTime(freqEnd, this.ctx.currentTime + dur);
     g.gain.setValueAtTime(vol, this.ctx.currentTime);
     g.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + dur);
-    osc.connect(g).connect(this.ctx.destination);
+    osc.connect(g).connect(this.masterGain);
     osc.start();
     osc.stop(this.ctx.currentTime + dur + 0.02);
   }

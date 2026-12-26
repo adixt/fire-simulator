@@ -1,5 +1,6 @@
 import { GRID_N, HALF_WORLD, WORLD_SIZE, CELL_SIZE } from '../config.js';
 import { makeNoise2D, mulberry32 } from './random.js';
+import { applyGroundFeatures } from './ground-features.js';
 
 export function generateWorldData(mission) {
   const noise = makeNoise2D(mission.seed);
@@ -74,6 +75,8 @@ export function generateWorldData(mission) {
     }
   }
 
+  const roadMask = applyGroundFeatures(mission, { heightMap, riverMask, fuelG, fuelU, fuelC });
+
   for (let gz = 1; gz < GRID_N - 1; gz++) {
     for (let gx = 1; gx < GRID_N - 1; gx++) {
       const i = gz * GRID_N + gx;
@@ -82,5 +85,5 @@ export function generateWorldData(mission) {
     }
   }
 
-  return { heightMap, slopeX, slopeZ, riverMask, speciesMap, fuelG, fuelU, fuelC };
+  return { heightMap, slopeX, slopeZ, riverMask, roadMask, speciesMap, fuelG, fuelU, fuelC };
 }

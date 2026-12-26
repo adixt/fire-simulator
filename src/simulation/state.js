@@ -10,6 +10,7 @@ export function createState(msg) {
   const slopeX = new Float32Array(msg.slopeX);
   const slopeZ = new Float32Array(msg.slopeZ);
   const riverMask = new Uint8Array(msg.riverMask);
+  const roadMask = new Uint8Array(msg.roadMask ?? NN);
   const speciesMap = new Uint8Array(msg.speciesMap);
 
   const Tg = new Float32Array(NN);
@@ -83,7 +84,7 @@ export function createState(msg) {
 
   return {
     N, NN, TILE, TN, FN, FNN, WORLD, CELL,
-    slopeX, slopeZ, riverMask, speciesMap,
+    slopeX, slopeZ, riverMask, roadMask, speciesMap,
     Tg, Tu, Tc, Tg2, Tu2, Tc2, Fg, Fu, Fc, Mg, Mu, Mc, retardant, charMap, trunkHP, o2Map,
     tileActive, tileNext, vx, vz, vx0, vz0, wz, vort, div, p,
     windSpeed, windDirDeg, relHumidity, rand
@@ -114,7 +115,3 @@ export function inspectCell(state, gx, gz) {
   };
 }
 
-export function measureBuildingTemperatures({ Tg, Tu, Tc }, buildingCells) {
-  if (!buildingCells?.length) return null;
-  return Float32Array.from(buildingCells, index => Math.max(Tg[index], Tu[index], Tc[index]));
-}

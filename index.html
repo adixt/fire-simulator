@@ -59,7 +59,7 @@
     <div class="top-actions">
       <button id="btn-pause" class="btn-icon" title="Pauza (Spacja)">⏸</button>
       <button id="btn-speed" class="btn-small" title="Prędkość symulacji">1x</button>
-      <button id="btn-audio" class="btn-icon" title="Dźwięk Web Audio">🔇</button>
+      <button id="btn-audio" class="btn-icon" title="Dźwięk Web Audio" aria-label="Dźwięk" aria-pressed="false">🔇</button>
       <button id="btn-reset" class="btn-icon" title="Restart scenariusza">↺</button>
       <button id="btn-menu" class="btn-small accent">MISJE</button>
     </div>
@@ -74,12 +74,12 @@
         <span class="tool-name">🔥 Ogień / Zaporowy</span>
         <span class="tool-cost" data-cost="ignite">Darmowe</span>
       </button>
-      <button class="tool-btn" data-tool="water">
+      <button class="tool-btn" data-tool="water" title="Kliknij, aby zrzucić wodę, lub przeciągnij, aby wyznaczyć nalot">
         <span class="key">2</span>
         <span class="tool-name">✈️ Samolot: Woda</span>
         <span class="tool-cost" data-cost="water">120 pkt</span>
       </button>
-      <button class="tool-btn" data-tool="retardant">
+      <button class="tool-btn" data-tool="retardant" title="Kliknij, aby zrzucić retardant, lub przeciągnij, aby wyznaczyć nalot">
         <span class="key">3</span>
         <span class="tool-name">🛩️ Phos-Chek</span>
         <span class="tool-cost" data-cost="retardant">220 pkt</span>
@@ -109,6 +109,11 @@
       <button class="view-btn" data-view="wind">Wiatr 3D</button>
       <button class="view-btn" data-view="tiles">Kafle CPU</button>
     </div>
+    <div id="flir-legend" class="flir-legend hidden">
+      <p>Temperatura FLIR (°C)</p>
+      <div id="flir-colors" class="flir-colors" aria-hidden="true"></div>
+      <div id="flir-ticks" class="flir-ticks"></div>
+    </div>
 
     <div class="divider"></div>
     <div class="section-title">WARUNKI I JAKOŚĆ</div>
@@ -135,13 +140,19 @@
       </select>
     </div>
     <button id="btn-lightning" class="btn-action">⚡ Wywołaj piorun</button>
+    <div class="divider"></div>
+    <div class="section-title">DŹWIĘK</div>
+    <div class="control-row">
+      <label for="sl-volume">Głośność (Master) <span id="val-volume">100%</span></label>
+      <input id="sl-volume" type="range" min="0" max="100" step="1" value="100" />
+    </div>
   </aside>
 
   <!-- PRAWY PANEL TAKTYCZNY -->
   <aside id="right-panel" class="panel">
     <div class="section-title">MINIMAPA TAKTYCZNA <span class="hint">(klik = przesuń kamerę)</span></div>
     <div class="minimap-wrap">
-      <canvas id="minimap-canvas" width="224" height="224"></canvas>
+      <canvas id="minimap-canvas" width="224" height="224" title="Obiekty: zielony — bezpieczny, pomarańczowy — zagrożony, czerwony — zniszczony"></canvas>
       <div id="wind-compass" title="Kierunek wiatru">↑</div>
     </div>
 
@@ -246,6 +257,7 @@
 
       <div class="controls-legend">
         <span><strong>LPM:</strong> Użyj narzędzia (ciągnij dla pasa ppoż.)</span>
+        <span><strong>Samolot:</strong> Przeciągnij od początku do końca zrzutu</span>
         <span><strong>PPM / Shift+LPM:</strong> Obrót kamery</span>
         <span><strong>Scroll:</strong> Zoom</span>
         <span><strong>WASD:</strong> Przesuwanie</span>
