@@ -3,7 +3,7 @@ import { quenchHotspot } from './hotspots.js';
 import { waterRemainingAfterFlight } from './water-drop.js';
 
 export function applyAction(state, cmd) {
-  const { N, TILE, riverMask, Tg, Tu, Tc, Fg, Fu, Fc, Mg, Mu, Mc, retardant, charMap, emberHeat } = state;
+  const { N, TILE, riverMask, terrainMask, Tg, Tu, Tc, Fg, Fu, Fc, Mg, Mu, Mc, retardant, charMap, emberHeat } = state;
   const gx0 = cmd.gx | 0;
   const gz0 = cmd.gz | 0;
   const rad = Math.max(1, Math.ceil(cmd.radius || 5));
@@ -24,7 +24,7 @@ export function applyAction(state, cmd) {
       if (d2 > r2) continue;
       const falloff = 1.0 - Math.sqrt(d2) / (rad + 0.5);
       const i = gz * N + gx;
-      if (riverMask[i]) continue;
+      if (riverMask[i] || terrainMask[i]) continue;
 
       if (cmd.action === 'ignite' || cmd.action === 'lightning') {
         if (retardant[i] > 0.45 && cmd.action !== 'lightning') continue;

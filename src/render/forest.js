@@ -25,7 +25,7 @@ export function createForest(scene, sharedUniforms, queueAction) {
       const wz = (rand() - 0.5) * (WORLD_SIZE - 8);
       const { gx, gz } = worldToGrid(wx, wz);
       const idx = gz * GRID_N + gx;
-      if (worldData.riverMask[idx] || worldData.roadMask[idx]) continue;
+      if (worldData.riverMask[idx] || worldData.roadMask[idx] || worldData.terrainMask[idx]) continue;
 
       let nearB = false;
       for (const b of currentMission.buildings) {

@@ -1,9 +1,9 @@
 import { createDropRoute } from './air-drop.js';
 import { worldToGrid } from '../world/coordinates.js';
 
-const TOOL_COSTS = { water: 120, retardant: 220, firebreak: 60, truck: 40 };
+const TOOL_COSTS = { water: 120, retardant: 220 };
 
-export function createTools({ spend, queue, inspect, spawnAircraft, spawnSmoke, showToast, playTone }) {
+export function createTools({ spend, queue, inspect, spawnAircraft, canDispatchAircraft, groundFleet, showToast }) {
   function charge(cost) {
     if (spend(cost)) return true;
     showToast(`Za mało punktów! Wymagane: ${cost} pkt.`);
@@ -11,11 +11,27 @@ export function createTools({ spend, queue, inspect, spawnAircraft, spawnSmoke, 
   }
 
   function airDrop(type, point, end) {
+    const route = createDropRoute(point, end);
+    if (canDispatchAircraft && !canDispatchAircraft(type, route)) {
+      showToast('✈️ Canadair jest w trakcie nalotu lub poboru wody.');
+      return;
+    }
     if (!charge(TOOL_COSTS[type])) return;
-    spawnAircraft(createDropRoute(point, end), type);
+    spawnAircraft(route, type);
     showToast(type === 'water'
       ? '✈️ Samolot gaśniczy na kursie zrzutu wody!'
       : '🛩️ Samolot na kursie zrzutu retardantu Phos-Chek!');
+  }
+
+  function groundOrder(tool, points) {
+    const plan = groundFleet.prepare(tool, points);
+    if (plan.error) {
+      showToast(plan.error);
+      return;
+    }
+    if (!charge(plan.cost)) return;
+    groundFleet.dispatch(tool, plan);
+    showToast(tool === 'firebreak' ? '🚜 Buldożer przyjął trasę.' : '🚒 Wóz gaśniczy przyjął trasę.');
   }
 
   const actions = {
@@ -25,21 +41,11 @@ export function createTools({ spend, queue, inspect, spawnAircraft, spawnSmoke, 
     ignite(_point, isDrag, cell) {
       queue({ action: 'ignite', ...cell, radius: 5, strength: 1 });
       if (!isDrag) showToast('🔥 Wzniecono ogień / ogień zaporowy.');
-    },
-    firebreak(_point, isDrag, cell) {
-      if (!charge(isDrag ? 8 : TOOL_COSTS.firebreak)) return;
-      queue({ action: 'firebreak', ...cell, radius: 4, strength: 1 });
-      if (!isDrag) playTone(110, 75, 0.25, 'sawtooth', 0.08);
-    },
-    truck(point, isDrag, cell) {
-      if (!charge(isDrag ? 8 : TOOL_COSTS.truck)) return;
-      queue({ action: 'water', ...cell, radius: 5, strength: 0.85 });
-      spawnSmoke(point.x, point.y + 1.5, point.z, 3.2, true);
     }
   };
 
   return {
-    airDrop,
+    airDrop, groundOrder,
     use: (tool, point, isDrag) => actions[tool](point, isDrag, worldToGrid(point.x, point.z))
   };
 }

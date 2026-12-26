@@ -2,9 +2,18 @@ import { TILES_N } from '../config.js';
 import { FLIR_MAX, FLIR_STOPS, flirPosition } from '../render/flir-palette.js';
 import { VISIBLE_EMBER_HEAT } from '../simulation/hotspots.js';
 import { T_AMB } from '../simulation/temperature.js';
+import { TERRAIN_LABELS } from '../world/terrain-types.js';
 
 const byId = id => document.getElementById(id);
 const setText = (id, value) => { byId(id).textContent = value; };
+const AIR_STATUS = {
+  ready: 'Gotowy', approach: 'Dolot', drop: 'Nalot', turn: 'Nawrót nad rzekę',
+  descend: 'Zniżanie', scoop: 'Pobór wody', climb: 'Wznoszenie'
+};
+const GROUND_STATUS = {
+  idle: 'Gotowy', moving: 'Dojazd', working: 'Wykonuje trasę',
+  blocked: 'Ogień na trasie', 'cut-off': 'Odcięty przez ogień'
+};
 
 function setupFlirLegend() {
   const stops = FLIR_STOPS.map(({ color, temperature }) => `${color} ${flirPosition(temperature)}%`).join(', ');
@@ -87,7 +96,7 @@ export function createHud() {
     setText('forecast-event', 'Stabilnie');
     setText('forecast-text', 'Brak gwałtownych zmian wiatru.');
     setText('insp-tile', 'Kafel —');
-    for (const field of ['tg', 'tu', 'tc', 'embers', 'm', 'f', 'w']) setText(`insp-${field}`, '—');
+    for (const field of ['tg', 'tu', 'tc', 'embers', 'm', 'f', 'w', 'terrain']) setText(`insp-${field}`, '—');
     dropReport.classList.add('hidden');
     byId('mission-progress-wrap').classList.toggle('hidden', scenario.duration === 0);
     menu.classList.add('hidden');
@@ -133,6 +142,15 @@ export function createHud() {
     setText('insp-m', `${(cell.mg * 100).toFixed(0)}%`);
     setText('insp-f', `${(cell.fg * 100).toFixed(0)}% / ${(cell.fc * 100).toFixed(0)}%`);
     setText('insp-w', `${(Math.hypot(cell.vx, cell.vz) * 3.6).toFixed(0)} km/h ↑${cell.wz.toFixed(1)}`);
+    setText('insp-terrain', TERRAIN_LABELS[cell.terrain]);
+  }
+
+  function showUnits(waterStatus, units) {
+    setText('unit-canadair', AIR_STATUS[waterStatus]);
+    for (const tool of ['firebreak', 'truck']) {
+      const unit = units.get(tool);
+      setText(`unit-${tool}`, unit ? GROUND_STATUS[unit.status] : 'Do dyspozycji');
+    }
   }
 
   function bind(handlers) {
@@ -169,7 +187,7 @@ export function createHud() {
 
   return {
     bind, showToast, readWeather, showWeather, showDayCycle, showDropReport,
-    showMission, showSummary, showTelemetry, showInspection, showWindShift,
+    showMission, showSummary, showTelemetry, showInspection, showWindShift, showUnits,
     setPaused: paused => setText('btn-pause', paused ? '▶' : '⏸'),
     selectTool: tool => document.querySelectorAll('.tool-btn').forEach(button => button.classList.toggle('active', button.dataset.tool === tool)),
     selectView(view) {

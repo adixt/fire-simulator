@@ -3,7 +3,8 @@ import { T_AMB, SURFACE_TEMPERATURE_SPAN, CROWN_TEMPERATURE_SPAN } from './tempe
 import { HOTSPOT_SURFACE_LIMIT, HOTSPOT_TEMPERATURE_SPAN, VISIBLE_EMBER_HEAT } from './hotspots.js';
 
 export function encodeSnapshot(state, { stateBuf, crownBuf, windBuf, tileBuf }) {
-  const { NN, FNN, CELL, Tg, Tu, Tc, Mg, Fg, Fc, riverMask, roadMask, charMap, emberHeat, retardant, vx, vz, wz, vort, tileActive } = state;
+  const { NN, FNN, CELL, Tg, Tu, Tc, Mg, Fg, Fc, riverMask, roadMask, terrainMask,
+    charMap, emberHeat, retardant, vx, vz, wz, vort, tileActive } = state;
   const stateRGBA = new Uint8Array(stateBuf);
   const crownRGBA = new Uint8Array(crownBuf);
   const windRGBA = new Uint8Array(windBuf);
@@ -14,7 +15,7 @@ export function encodeSnapshot(state, { stateBuf, crownBuf, windBuf, tileBuf }) 
 
   for (let i = 0; i < NN; i++) {
     const o = i * 4;
-    if (!riverMask[i] && !roadMask[i]) {
+    if (!riverMask[i] && !roadMask[i] && !terrainMask[i]) {
       totalLandCells++;
       if (charMap[i] > 0.42) burnedCells++;
     }

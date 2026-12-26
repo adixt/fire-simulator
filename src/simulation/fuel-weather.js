@@ -8,7 +8,7 @@ export function speciesMoistureFactor(species) {
 }
 
 export function stepFuelWeather(state, dt) {
-  const { N, NN, relHumidity, burnPeriod, riverMask, roadMask, speciesMap, Tg, Tu, Tc, Mg, Mu, Mc } = state;
+  const { N, NN, relHumidity, burnPeriod, riverMask, roadMask, terrainMask, speciesMap, Tg, Tu, Tc, Mg, Mu, Mc } = state;
   const bands = Math.ceil(N / ROWS_PER_BAND);
   const interval = SWEEP_SECONDS / bands;
   state.fuelWeatherElapsed += dt;
@@ -25,7 +25,7 @@ export function stepFuelWeather(state, dt) {
     const first = state.fuelWeatherBand * ROWS_PER_BAND * N;
     const last = Math.min(NN, first + ROWS_PER_BAND * N);
     for (let i = first; i < last; i++) {
-      if (riverMask[i] || roadMask[i]) continue;
+      if (riverMask[i] || roadMask[i] || terrainMask[i]) continue;
       const base = ambient * speciesMoistureFactor(speciesMap[i]);
       if (Tg[i] < 60) Mg[i] += (clamp(base * 0.85 * (1 - drying), 0.04, 0.92) - Mg[i]) * groundRate;
       if (Tu[i] < 65) Mu[i] += (clamp(base * 1.05 * (1 - drying * 0.7), 0.05, 0.95) - Mu[i]) * upperRate;

@@ -1,5 +1,7 @@
+import { GRID_N } from './config.js';
 import { AudioEngine } from './audio/engine.js';
 import { sampleDayCycle } from './game/day-cycle.js';
+import { createGroundFleet } from './game/ground-fleet.js';
 import { createMission } from './game/mission.js';
 import { createLightning, createStorm } from './game/storm.js';
 import { createTools } from './game/tools.js';
@@ -8,6 +10,8 @@ import { createBuildings } from './render/buildings.js';
 import { createDropPreview } from './render/drop-preview.js';
 import { createFlames } from './render/flames.js';
 import { createForest } from './render/forest.js';
+import { createGroundPreview } from './render/ground-preview.js';
+import { createGroundVehicles } from './render/ground-vehicles.js';
 import { createLightningEffect } from './render/lightning.js';
 import { createParticles } from './render/particles.js';
 import { createQualityController } from './render/quality.js';
@@ -16,11 +20,14 @@ import { createTerrain } from './render/terrain.js';
 import { createViewport } from './render/viewport.js';
 import { createWindArrows } from './render/wind-arrows.js';
 import { createWorkerClient } from './simulation/worker-client.js';
+import { T_AMB, SURFACE_TEMPERATURE_SPAN, CROWN_TEMPERATURE_SPAN } from './simulation/temperature.js';
 import { createHud } from './ui/hud.js';
 import { bindMapInput } from './ui/map-input.js';
 import { createMinimap } from './ui/minimap.js';
-import { sampleHeightWorld } from './world/coordinates.js';
+import { sampleHeightWorld, worldToGrid } from './world/coordinates.js';
 import { generateWorldData } from './world/generate.js';
+import { findRiverLanes, nearestRiverLane } from './world/river-lanes.js';
+import { RIVER, ROAD } from './world/terrain-types.js';
 
 const VIEW_MODES = { normal: 0, flir: 1, wind: 2, tiles: 3 };
 
@@ -33,6 +40,8 @@ export function startSimulator(canvas, minimapCanvas) {
   let previousTime;
   let baseWeather;
   let day;
+  let riverLanes;
+  let cruiseAltitude;
 
   const mission = createMission();
   const hud = createHud();
@@ -51,21 +60,35 @@ export function startSimulator(canvas, minimapCanvas) {
   const sampleHeight = (x, z) => sampleHeightWorld(world, x, z);
   const terrain = createTerrain(scene, uniforms);
   const dropPreview = createDropPreview(scene, sampleHeight);
+  const groundPreview = createGroundPreview(scene, sampleHeight);
+  const groundVehicles = createGroundVehicles(scene, sampleHeight);
   const lightning = createLightningEffect(scene, sampleHeight);
   const forest = createForest(scene, uniforms, worker.queue);
   const buildings = createBuildings(scene);
   const flames = createFlames(scene, uniforms);
   const particles = createParticles(scene, worker.queue);
+  const groundFleet = createGroundFleet({
+    sampleGround, queueAction: worker.queue,
+    onWork: unit => {
+      if (unit.tool === 'truck') particles.spawnSmoke(unit.x, sampleHeight(unit.x, unit.z) + 1.5, unit.z, 3.2, true);
+    }
+  });
   const windArrows = createWindArrows(scene);
   const aircraft = createAircraft(scene, {
-    queueAction: worker.queue, sampleHeightWorld: sampleHeight, playTone
+    queueAction: worker.queue, sampleHeightWorld: sampleHeight, playTone,
+    findLane: point => nearestRiverLane(riverLanes, point),
+    cruiseHeight: () => cruiseAltitude,
+    onScooping: point => {
+      for (const offset of [-1.6, 0, 1.6]) particles.spawnSmoke(point.x + offset, point.y - 1.1, point.z, 2.2, true);
+    }
   });
   const minimap = createMinimap(minimapCanvas, {
     onNavigate: (x, z) => viewport.moveTarget(x, sampleHeight(x, z), z)
   });
   const tools = createTools({
     spend: mission.spend, queue: worker.queue, inspect: worker.inspect,
-    spawnAircraft: aircraft.spawnAircraftDrop, spawnSmoke: particles.spawnSmoke, showToast: hud.showToast, playTone
+    spawnAircraft: aircraft.spawnAircraftDrop, canDispatchAircraft: aircraft.canDispatch,
+    groundFleet, showToast: hud.showToast
   });
   const storm = createStorm({
     onLightning(action) {
@@ -81,7 +104,8 @@ export function startSimulator(canvas, minimapCanvas) {
   });
   const { keysHeld, cancelGesture } = bindMapInput(canvas, {
     scene, camera, getTerrain: () => terrain.mesh, getTool: () => activeTool,
-    useTool: tools.use, airDrop: tools.airDrop, dropPreview, selectTool, togglePause
+    useTool: tools.use, airDrop: tools.airDrop, groundOrder: tools.groundOrder,
+    dropPreview, groundPreview, selectTool, togglePause
   });
 
   hud.bind({
@@ -104,7 +128,20 @@ export function startSimulator(canvas, minimapCanvas) {
   });
 
   function drawMinimap() {
-    minimap.draw(world, textures, mission.buildings, view);
+    minimap.draw(world, textures, mission.buildings, view, groundFleet.units);
+  }
+
+  function sampleGround(x, z) {
+    const { gx, gz } = worldToGrid(x, z);
+    const cell = gz * GRID_N + gx;
+    const offset = cell * 4;
+    const surface = textures.stateData[offset] * SURFACE_TEMPERATURE_SPAN;
+    const crown = textures.crownData[offset] * CROWN_TEMPERATURE_SPAN;
+    return {
+      terrain: world.riverMask[cell] ? RIVER : world.roadMask[cell] ? ROAD : world.terrainMask[cell],
+      slope: Math.hypot(world.slopeX[cell], world.slopeZ[cell]),
+      heat: T_AMB + Math.max(surface, crown) / 255
+    };
   }
 
   function strikeLightning(action) {
@@ -181,12 +218,16 @@ export function startSimulator(canvas, minimapCanvas) {
     cancelGesture();
     storm.reset();
     aircraft.clear();
+    groundFleet.clear();
+    groundVehicles.clear();
     lightning.clear();
     particles.clear();
     textures.clear();
     flames.mesh.count = 0;
 
     world = generateWorldData(scenario);
+    riverLanes = findRiverLanes(world);
+    cruiseAltitude = world.heightMap.reduce((highest, height) => Math.max(highest, height), 0) + 28;
     terrain.build(world, sampleHeight);
     forest.build(scenario, world, sampleHeight, quality.effective);
     buildings.build(scenario.buildings, sampleHeight);
@@ -197,6 +238,7 @@ export function startSimulator(canvas, minimapCanvas) {
     day = sampleDayCycle(0, baseWeather, scenario.startHour);
     hud.showDayCycle(day);
     hud.showTelemetry(mission, quality);
+    hud.showUnits(aircraft.waterStatus, groundFleet.units);
     worker.start(scenario, world, day.weather);
     viewport.setDaylight(day, mission.stats.totalPowerMW);
     viewport.centerCamera();
@@ -221,7 +263,9 @@ export function startSimulator(canvas, minimapCanvas) {
       particles.update(simDt, flames.mesh, textures.windData, sampleHeight);
       forest.update(simDt);
       windArrows.update(textures.windData, sampleHeight);
-      aircraft.update(rawDt);
+      aircraft.update(simDt);
+      groundFleet.update(simDt);
+      groundVehicles.update(groundFleet.units);
 
       audio.update(mission.stats.totalPowerMW, day.weather.windSpeed, rawDt);
       viewport.setDaylight(day, mission.stats.totalPowerMW);
@@ -235,6 +279,7 @@ export function startSimulator(canvas, minimapCanvas) {
     if (quality.tick(rawDt)) {
       hud.showDayCycle(day);
       hud.showTelemetry(mission, quality);
+      hud.showUnits(aircraft.waterStatus, groundFleet.units);
     }
     viewport.render();
   }

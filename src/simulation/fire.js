@@ -2,7 +2,7 @@ import { T_AMB, clamp, wakeTile } from './physics-utils.js';
 import { advanceHotspot, canRekindle } from './hotspots.js';
 
 export function stepFire(state, dt) {
-  const { N, FN, TILE, TN, windSpeed, burnPeriod, tileActive, tileNext, riverMask, vx, vz, wz, rand,
+  const { N, FN, TILE, TN, windSpeed, burnPeriod, tileActive, tileNext, riverMask, terrainMask, vx, vz, wz, rand,
     Tg, Tu, Tc, Tg2, Tu2, Tc2, slopeX, slopeZ, retardant, speciesMap, o2Map,
     Mg, Mu, Mc, Fg, Fu, Fc, charMap, trunkHP, emberHeat } = state;
 
@@ -38,7 +38,7 @@ export function stepFire(state, dt) {
         const fz = Math.min(FN - 1, (gz * fScale) | 0);
         for (let gx = Math.max(1, gxStart); gx < gxEnd; gx++) {
           const i = gz * N + gx;
-          if (riverMask[i]) {
+          if (riverMask[i] || terrainMask[i]) {
             Tg2[i] = T_AMB; Tu2[i] = T_AMB; Tc2[i] = T_AMB;
             continue;
           }

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { isAirDropTool } from '../game/air-drop.js';
+import { isGroundTool } from '../game/ground-route.js';
 
 const TOOL_KEYS = { Digit1: 'ignite', Digit2: 'water', Digit3: 'retardant', Digit4: 'firebreak', Digit5: 'truck', Digit6: 'inspect' };
 const RING_COLORS = {
@@ -8,7 +9,7 @@ const RING_COLORS = {
 };
 
 export function bindMapInput(canvas, {
-  scene, camera, getTerrain, getTool, useTool, airDrop, dropPreview, selectTool, togglePause
+  scene, camera, getTerrain, getTool, useTool, airDrop, groundOrder, dropPreview, groundPreview, selectTool, togglePause
 }) {
   let gesture;
   const cursorRing = new THREE.Mesh(
@@ -39,10 +40,11 @@ export function bindMapInput(canvas, {
     if (!pt) return;
     const tool = getTool();
     const air = isAirDropTool(tool);
-    if (air || tool === 'firebreak' || tool === 'ignite' || tool === 'truck') {
-      gesture = { pointerId: e.pointerId, tool, air, start: pt, last: pt };
+    const ground = isGroundTool(tool);
+    if (air || ground || tool === 'ignite') {
+      gesture = { pointerId: e.pointerId, tool, air, ground, start: pt, last: pt, points: [pt] };
     }
-    if (!air) useTool(tool, pt, false);
+    if (!air && !ground) useTool(tool, pt, false);
   });
 
   window.addEventListener('pointermove', (e) => {
@@ -59,6 +61,12 @@ export function bindMapInput(canvas, {
     if (gesture?.pointerId !== e.pointerId) return;
     if (gesture.air) {
       dropPreview.show(gesture.start, pt, gesture.tool);
+    } else if (gesture.ground) {
+      if (pt.distanceTo(gesture.last) >= 3) {
+        gesture.points.push(pt);
+        gesture.last = pt;
+      }
+      groundPreview.show([...gesture.points, pt], gesture.tool);
     } else if (pt.distanceTo(gesture.last) > 4.2) {
       useTool(gesture.tool, pt, true);
       gesture.last = pt;
@@ -68,15 +76,18 @@ export function bindMapInput(canvas, {
   function cancelGesture() {
     gesture = undefined;
     dropPreview.hide();
+    groundPreview.hide();
   }
 
   window.addEventListener('pointerup', (e) => {
     if (!gesture || gesture.pointerId !== e.pointerId || e.button !== 0) return;
-    const { tool, start, air } = gesture;
+    const { tool, start, air, ground, points } = gesture;
     cancelGesture();
-    if (!air || e.target !== canvas) return;
+    if ((!air && !ground) || e.target !== canvas) return;
     const end = getTerrainHit(e.clientX, e.clientY);
-    if (end) airDrop(tool, start, end);
+    if (!end) return;
+    if (air) airDrop(tool, start, end);
+    else groundOrder(tool, [...points, end]);
   });
   window.addEventListener('pointercancel', e => {
     if (gesture?.pointerId === e.pointerId) cancelGesture();

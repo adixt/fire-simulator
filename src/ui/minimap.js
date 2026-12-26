@@ -1,11 +1,13 @@
 import { GRID_N, HALF_WORLD, TILE_SIZE, TILES_N, WORLD_SIZE } from '../config.js';
 import { worldToGrid } from '../world/coordinates.js';
+import { ROCK, SCREE, WETLAND } from '../world/terrain-types.js';
+import { GROUND_TOOLS } from '../game/ground-route.js';
 
 export function createMinimap(miniCanvas, { onNavigate }) {
   const miniCtx = miniCanvas.getContext('2d');
   const miniImg = miniCtx.createImageData(GRID_N, GRID_N);
 
-  function draw(worldData, { stateData, crownData, tileMaskData }, buildingStates, viewMode) {
+  function draw(worldData, { stateData, crownData, tileMaskData }, buildingStates, viewMode, units) {
     if (!worldData) return;
     const d = miniImg.data;
     for (let i = 0; i < GRID_N * GRID_N; i++) {
@@ -25,6 +27,12 @@ export function createMinimap(miniCanvas, { onNavigate }) {
         d[o] = 205; d[o + 1] = 48; d[o + 2] = 42; d[o + 3] = 255;
       } else if (worldData.roadMask[i]) {
         d[o] = 158; d[o + 1] = 132; d[o + 2] = 102; d[o + 3] = 255;
+      } else if (worldData.terrainMask[i] === ROCK) {
+        d[o] = 145; d[o + 1] = 152; d[o + 2] = 170; d[o + 3] = 255;
+      } else if (worldData.terrainMask[i] === SCREE) {
+        d[o] = 165; d[o + 1] = 105; d[o + 2] = 74; d[o + 3] = 255;
+      } else if (worldData.terrainMask[i] === WETLAND) {
+        d[o] = 41; d[o + 1] = 119; d[o + 2] = 105; d[o + 3] = 255;
       } else if (ch > 65) {
         d[o] = 36; d[o + 1] = 34; d[o + 2] = 34; d[o + 3] = 255;
       } else {
@@ -47,6 +55,12 @@ export function createMinimap(miniCanvas, { onNavigate }) {
           }
         }
       }
+    }
+
+    for (const unit of units.values()) {
+      const { gx, gz } = worldToGrid(unit.x, unit.z);
+      miniCtx.fillStyle = unit.status === 'cut-off' ? '#ff4040' : `#${GROUND_TOOLS[unit.tool].color.toString(16)}`;
+      miniCtx.fillRect(gx - 1, gz - 1, 3, 3);
     }
 
     const pulse = (Math.sin(performance.now() * 0.007) + 1) / 2;

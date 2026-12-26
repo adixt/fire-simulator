@@ -1,5 +1,6 @@
 import { T_AMB, clamp } from './physics-utils.js';
 import { speciesMoistureFactor } from './fuel-weather.js';
+import { RIVER, ROAD, WETLAND } from '../world/terrain-types.js';
 
 export function createState(msg) {
   const { gridN: N, tileSize: TILE, fluidN: FN, worldSize: WORLD, windSpeed, windDir: windDirDeg, rh: relHumidity } = msg;
@@ -12,6 +13,7 @@ export function createState(msg) {
   const slopeZ = new Float32Array(msg.slopeZ);
   const riverMask = new Uint8Array(msg.riverMask);
   const roadMask = new Uint8Array(msg.roadMask ?? NN);
+  const terrainMask = new Uint8Array(msg.terrainMask ?? NN);
   const speciesMap = new Uint8Array(msg.speciesMap);
 
   const Tg = new Float32Array(NN);
@@ -53,9 +55,11 @@ export function createState(msg) {
     Tg[i] = T_AMB; Tu[i] = T_AMB; Tc[i] = T_AMB;
     o2Map[i] = 1.0;
     trunkHP[i] = 1.0;
-    if (riverMask[i]) {
+    if (riverMask[i] || terrainMask[i] === WETLAND) {
       Fg[i] = 0; Fu[i] = 0; Fc[i] = 0;
       Mg[i] = 1.0; Mu[i] = 1.0; Mc[i] = 1.0;
+    } else if (terrainMask[i]) {
+      Fg[i] = 0; Fu[i] = 0; Fc[i] = 0;
     } else {
       Fg[i] = initFuelG[i];
       Fu[i] = initFuelU[i];
@@ -85,7 +89,7 @@ export function createState(msg) {
 
   return {
     N, NN, TILE, TN, FN, FNN, WORLD, CELL,
-    slopeX, slopeZ, riverMask, roadMask, speciesMap,
+    slopeX, slopeZ, riverMask, roadMask, terrainMask, speciesMap,
     Tg, Tu, Tc, Tg2, Tu2, Tc2, Fg, Fu, Fc, Mg, Mu, Mc, retardant, charMap, emberHeat, trunkHP, o2Map,
     tileActive, tileNext, vx, vz, vx0, vz0, wz, vort, div, p,
     windSpeed, windDirDeg, relHumidity, burnPeriod: msg.burnPeriod ?? 0,
@@ -101,7 +105,8 @@ export function updateEnvironment(state, { windSpeed, windDir, rh, burnPeriod })
 }
 
 export function inspectCell(state, gx, gz) {
-  const { N, FN, TILE, TN, Tg, Tu, Tc, Mg, Fg, Fc, emberHeat, vx, vz, wz, tileActive } = state;
+  const { N, FN, TILE, TN, Tg, Tu, Tc, Mg, Fg, Fc, emberHeat, vx, vz, wz, tileActive,
+    riverMask, roadMask, terrainMask } = state;
   gx = clamp(gx | 0, 0, N - 1);
   gz = clamp(gz | 0, 0, N - 1);
   const i = gz * N + gx;
@@ -113,6 +118,7 @@ export function inspectCell(state, gx, gz) {
   return {
     tg: Tg[i], tu: Tu[i], tc: Tc[i],
     mg: Mg[i], fg: Fg[i], fc: Fc[i], emberHeat: emberHeat[i],
+    terrain: riverMask[i] ? RIVER : roadMask[i] ? ROAD : terrainMask[i],
     vx: vx[fi], vz: vz[fi], wz: wz[fi],
     tx, tz, active: tileActive[tz * TN + tx] === 1
   };

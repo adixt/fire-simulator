@@ -1,6 +1,7 @@
 import { GRID_N, HALF_WORLD, WORLD_SIZE, CELL_SIZE } from '../config.js';
 import { makeNoise2D, mulberry32 } from './random.js';
 import { applyGroundFeatures } from './ground-features.js';
+import { createObstacleMask, riverProfile } from './terrain-obstacles.js';
 
 export function generateWorldData(mission) {
   const noise = makeNoise2D(mission.seed);
@@ -18,9 +19,7 @@ export function generateWorldData(mission) {
 
   for (let gz = 0; gz < GRID_N; gz++) {
     const wz = -HALF_WORLD + (gz + 0.5) * CELL_SIZE;
-    const riverCenterX = mission.canyon
-      ? -115 + Math.sin(wz * 0.02) * 14
-      : 22 + Math.sin(wz * 0.022) * 26 + Math.cos(wz * 0.011) * 12;
+    const { center: riverCenterX, halfWidth: riverHalfW } = riverProfile(wz, mission.canyon);
 
     for (let gx = 0; gx < GRID_N; gx++) {
       const wx = -HALF_WORLD + (gx + 0.5) * CELL_SIZE;
@@ -43,7 +42,6 @@ export function generateWorldData(mission) {
       }
 
       const distRiver = Math.abs(wx - riverCenterX);
-      const riverHalfW = mission.canyon ? 6.5 : 8.5;
       if (distRiver < riverHalfW + 14) {
         const t = Math.max(0, Math.min(1, (distRiver - riverHalfW) / 14));
         const smooth = t * t * (3 - 2 * t);
@@ -85,5 +83,6 @@ export function generateWorldData(mission) {
     }
   }
 
-  return { heightMap, slopeX, slopeZ, riverMask, roadMask, speciesMap, fuelG, fuelU, fuelC };
+  const world = { heightMap, slopeX, slopeZ, riverMask, roadMask, speciesMap, fuelG, fuelU, fuelC };
+  return { ...world, terrainMask: createObstacleMask(mission, world) };
 }

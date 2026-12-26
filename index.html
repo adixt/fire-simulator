@@ -76,7 +76,7 @@
       </button>
       <button class="tool-btn" data-tool="water" title="Kliknij, aby zrzucić wodę, lub przeciągnij, aby wyznaczyć nalot">
         <span class="key">2</span>
-        <span class="tool-name">✈️ Samolot: Woda</span>
+        <span class="tool-name">✈️ Canadair CL-415</span>
         <span class="tool-cost" data-cost="water">120 pkt</span>
       </button>
       <button class="tool-btn" data-tool="retardant" title="Kliknij, aby zrzucić retardant, lub przeciągnij, aby wyznaczyć nalot">
@@ -84,15 +84,15 @@
         <span class="tool-name">🛩️ Phos-Chek</span>
         <span class="tool-cost" data-cost="retardant">220 pkt</span>
       </button>
-      <button class="tool-btn" data-tool="firebreak">
+      <button class="tool-btn" data-tool="firebreak" title="Przeciągnij, aby wyznaczyć trasę. Dochodzi 8 pkt za każde rozpoczęte 5 m pasa.">
         <span class="key">4</span>
-        <span class="tool-name">🚜 Pas ppoż. (ciągnij)</span>
-        <span class="tool-cost" data-cost="firebreak">60 pkt</span>
+        <span class="tool-name">🚜 Buldożer</span>
+        <span class="tool-cost" data-cost="firebreak">od 60 pkt</span>
       </button>
-      <button class="tool-btn" data-tool="truck">
+      <button class="tool-btn" data-tool="truck" title="Kliknij, aby zrosić punkt, lub przeciągnij, aby wyznaczyć trasę. Dochodzi 8 pkt za każde rozpoczęte 5 m pracy.">
         <span class="key">5</span>
-        <span class="tool-name">🚒 Zraszacz naziemny</span>
-        <span class="tool-cost" data-cost="truck">40 pkt</span>
+        <span class="tool-name">🚒 Wóz gaśniczy</span>
+        <span class="tool-cost" data-cost="truck">od 40 pkt</span>
       </button>
       <button class="tool-btn" data-tool="inspect">
         <span class="key">6</span>
@@ -156,6 +156,11 @@
       <canvas id="minimap-canvas" width="224" height="224" title="Obiekty: zielony — bezpieczny, pomarańczowy — zagrożony, czerwony — zniszczony"></canvas>
       <div id="wind-compass" title="Kierunek wiatru">↑</div>
     </div>
+    <div class="terrain-legend" aria-label="Przeszkody na minimapie">
+      <span class="rock">Skała</span>
+      <span class="scree">Piarg</span>
+      <span class="wetland">Mokradło</span>
+    </div>
 
     <div id="mission-box" class="info-card">
       <div class="card-header">
@@ -169,6 +174,15 @@
           <span>Pozostało: <strong id="stat-remaining">03:00</strong></span>
         </div>
         <div class="progress-bar"><div id="mission-progress"></div></div>
+      </div>
+    </div>
+
+    <div class="info-card">
+      <div class="card-header">JEDNOSTKI</div>
+      <div class="unit-status">
+        <span>Canadair</span><strong id="unit-canadair">Gotowy</strong>
+        <span>Buldożer</span><strong id="unit-firebreak">Do dyspozycji</strong>
+        <span>Wóz gaśniczy</span><strong id="unit-truck">Do dyspozycji</strong>
       </div>
     </div>
 
@@ -198,6 +212,7 @@
         <div>Wilgoć: <strong id="insp-m">—</strong></div>
         <div>Paliwo: <strong id="insp-f">—</strong></div>
         <div>Wiatr 3D: <strong id="insp-w">—</strong></div>
+        <div>Teren: <strong id="insp-terrain">—</strong></div>
       </div>
     </div>
   </aside>
@@ -263,7 +278,7 @@
       </div>
 
       <div class="controls-legend">
-        <span><strong>LPM:</strong> Użyj narzędzia (ciągnij dla pasa ppoż.)</span>
+        <span><strong>LPM:</strong> Użyj narzędzia. Przeciągnij, aby wyznaczyć trasę pojazdu.</span>
         <span><strong>Samolot:</strong> Przeciągnij od początku do końca zrzutu</span>
         <span><strong>PPM / Shift+LPM:</strong> Obrót kamery</span>
         <span><strong>Scroll:</strong> Zoom</span>

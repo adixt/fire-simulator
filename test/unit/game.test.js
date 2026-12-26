@@ -60,31 +60,33 @@ test('a sortie charges once and insufficient budget prevents a second take-off',
   assert.match(notices.at(-1), /220 pkt/);
 });
 
-test('ground tools share cell coordinates and apply the correct drag cost', () => {
+test('ground orders commit the planned cost without applying actions immediately', () => {
   const requests = [];
   const charges = [];
   const inspections = [];
-  const steam = [];
+  const dispatches = [];
+  const plan = { path: [start, end], cost: 76 };
   const tools = createTools({
     spend: cost => { charges.push(cost); return true; },
     queue: request => requests.push(request),
     inspect: (...coordinates) => inspections.push(coordinates),
-    spawnSmoke: (...args) => steam.push(args),
-    showToast: () => {},
-    playTone: () => {}
+    groundFleet: {
+      prepare: tool => tool === 'firebreak' ? plan : { error: 'Droga odcięta' },
+      dispatch: (...args) => dispatches.push(args)
+    },
+    showToast: () => {}
   });
   const point = { ...start, y: 12 };
   const { gx, gz } = worldToGrid(point.x, point.z);
   tools.use('inspect', point, false);
   tools.use('ignite', point, true);
-  tools.use('firebreak', point, false);
-  tools.use('firebreak', point, true);
-  tools.use('truck', point, true);
+  tools.groundOrder('firebreak', [start, end]);
+  tools.groundOrder('truck', [start, end]);
   assert.deepEqual(inspections, [[gx, gz]]);
-  assert.deepEqual(charges, [60, 8, 8]);
-  assert.deepEqual(requests.map(({ action }) => action), ['ignite', 'firebreak', 'firebreak', 'water']);
+  assert.deepEqual(charges, [76]);
+  assert.deepEqual(dispatches, [['firebreak', plan]]);
+  assert.deepEqual(requests.map(({ action }) => action), ['ignite']);
   assert.ok(requests.every(action => action.gx === gx && action.gz === gz));
-  assert.deepEqual(steam, [[point.x, 13.5, point.z, 3.2, true]]);
 });
 
 test('mission time, regeneration, grade and reset are independent of render speed', () => {

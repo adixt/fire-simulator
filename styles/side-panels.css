@@ -252,6 +252,41 @@ select {
   font-family: var(--font-mono);
 }
 
+.terrain-legend {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.terrain-legend span::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 4px;
+  border-radius: 2px;
+  background: var(--terrain-color);
+}
+
+.terrain-legend .rock { --terrain-color: #9198aa; }
+.terrain-legend .scree { --terrain-color: #a5694a; }
+.terrain-legend .wetland { --terrain-color: #297769; }
+
+.unit-status {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 8px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.unit-status strong {
+  color: var(--text);
+  text-align: right;
+}
+
 #drop-report {
   margin-top: 6px;
 }

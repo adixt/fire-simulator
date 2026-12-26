@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GRID_N, HALF_WORLD, TILES_N, WORLD_SIZE } from '../config.js';
 import { worldToGrid } from '../world/coordinates.js';
+import { ROCK, SCREE, WETLAND } from '../world/terrain-types.js';
 import { GLSL_UTILS } from './shaders.js';
 
 export function createTerrain(scene, sharedUniforms) {
@@ -20,16 +21,23 @@ export function createTerrain(scene, sharedUniforms) {
     const pos = geom.attributes.position;
     const riverAttr = new Float32Array(pos.count);
     const roadAttr = new Float32Array(pos.count);
+    const obstacleAttr = new Float32Array(pos.count * 3);
     for (let i = 0; i < pos.count; i++) {
       const wx = pos.getX(i);
       const wz = pos.getZ(i);
       pos.setY(i, sampleHeightWorld(wx, wz));
       const { gx, gz } = worldToGrid(wx, wz);
-      riverAttr[i] = worldData.riverMask[gz * GRID_N + gx];
-      roadAttr[i] = worldData.roadMask[gz * GRID_N + gx];
+      const cell = gz * GRID_N + gx;
+      riverAttr[i] = worldData.riverMask[cell];
+      roadAttr[i] = worldData.roadMask[cell];
+      const obstacle = worldData.terrainMask[cell];
+      obstacleAttr[i * 3] = Number(obstacle === ROCK);
+      obstacleAttr[i * 3 + 1] = Number(obstacle === SCREE);
+      obstacleAttr[i * 3 + 2] = Number(obstacle === WETLAND);
     }
     geom.setAttribute('aRiver', new THREE.BufferAttribute(riverAttr, 1));
     geom.setAttribute('aRoad', new THREE.BufferAttribute(roadAttr, 1));
+    geom.setAttribute('aObstacles', new THREE.BufferAttribute(obstacleAttr, 3));
     geom.computeVertexNormals();
 
     const mat = new THREE.ShaderMaterial({
@@ -42,16 +50,19 @@ export function createTerrain(scene, sharedUniforms) {
       vertexShader: `
         attribute float aRiver;
         attribute float aRoad;
+        attribute vec3 aObstacles;
         varying vec3 vWorldPos;
         varying vec3 vNormal;
         varying float vRiver;
         varying float vRoad;
+        varying vec3 vObstacles;
         void main() {
           vec4 wp = modelMatrix * vec4(position, 1.0);
           vWorldPos = wp.xyz;
           vNormal = normalize(mat3(modelMatrix) * normal);
           vRiver = aRiver;
           vRoad = aRoad;
+          vObstacles = aObstacles;
           gl_Position = projectionMatrix * viewMatrix * wp;
         }
       `,
@@ -73,6 +84,7 @@ export function createTerrain(scene, sharedUniforms) {
         varying vec3 vNormal;
         varying float vRiver;
         varying float vRoad;
+        varying vec3 vObstacles;
 
         ${GLSL_UTILS}
 
@@ -104,6 +116,13 @@ export function createTerrain(scene, sharedUniforms) {
           } else {
             float gravel = hash21(floor(vWorldPos.xz * 4.0));
             vec3 roadCol = mix(vec3(0.35, 0.29, 0.22), vec3(0.50, 0.43, 0.34), gravel);
+            vec3 outcrop = mix(vec3(0.27, 0.29, 0.34), vec3(0.51, 0.54, 0.58), gravel);
+            vec3 scree = mix(vec3(0.27, 0.20, 0.15), vec3(0.46, 0.35, 0.25), gravel);
+            float ripple = sin(vWorldPos.x * 0.8 - vWorldPos.z * 0.5 + uTime * 1.5) * 0.025;
+            vec3 marsh = mix(vec3(0.06, 0.19, 0.17), vec3(0.14, 0.30, 0.25), gravel) + ripple;
+            col = mix(col, outcrop, vObstacles.x);
+            col = mix(col, scree, vObstacles.y);
+            col = mix(col, marsh, vObstacles.z);
             col = mix(col, roadCol, smoothstep(0.2, 0.75, vRoad));
             col = mix(col, vec3(0.76, 0.14, 0.10), clamp(ret * 0.85, 0.0, 0.85));
             float ashNoise = hash21(floor(vWorldPos.xz * 1.8));
