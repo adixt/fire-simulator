@@ -17,9 +17,12 @@ Trójwymiarowy symulator rozprzestrzeniania się pożarów lasu w przeglądarce.
 
 ## Jednostki i przejazd
 
-- **Canadair CL-415** po zrzucie zawraca, zniża się nad wybranym prostym odcinkiem rzeki i pobiera wodę. Po wzniesieniu czeka w powietrzu na kolejne płatne zlecenie. W panelu **Jednostki** widać, kiedy jest gotowy.
-- **Buldożer i wóz gaśniczy** wykonują pracę w trakcie przejazdu po narysowanej trasie. Pierwsze zlecenie ustawia pojazd na jej początku. Do następnych zadań dojeżdża z miejsca postoju. Koszt zależy od długości pracy. Gdy ogień zamknie przejazd, pojazd czeka na ochłodzenie trasy.
-- **Skały, piargi i mokradła** tworzą niepalne strefy widoczne na minimapie. Rzeka i skały blokują przejazd. Piarg spowalnia oba pojazdy, a przez mokradło może przejechać tylko buldożer. Na stromym terenie oba pojazdy zwalniają.
+- **Laboratorium (Sandbox) — rozbudowana flota:** dostępne są jednocześnie do **3 buldożery**, **4 wozy gaśnicze**, **2 Canadairy CL-415** i **2 tankowce Phos-Chek**. Kampanie na razie zachowują dotychczasowe limity pojedynczych jednostek.
+- **Lotnictwo:** oba typy samolotów mają w Laboratorium maksymalną długość zrzutu **85 m** (widoczną podczas rysowania strzałki) i zrzucają widoczną kurtynę wody lub czerwonego retardantu. Canadairy po zrzucie tankują na wybranym prostym odcinku rzeki, a tankowce Phos-Chek wracają na przeładowanie (18 s).
+- **Wóz gaśniczy (Laboratorium):** kliknięcie punktu wysyła wóz na **pozycję obronną**; wyposażony w **działko wodne o zasięgu 20 m**, automatycznie gasi najbliższy ogień lub żar widocznym łukiem wody. Ze zbiornika wody (100%) korzysta przy pracy i strzelaniu, a po wyczerpaniu sam jedzie zatankować nad rzekę i wraca do zadania.
+- **Buldożer i pasy mineralne:** wycina paliwo wszystkich 3 warstw do zera (wraz z usunięciem drzew z pasa) i pozostawia wyraźny pas ziemi mineralnej zatrzymujący ogień przyziemny.
+- **Mosty, A\* i panel Floty:** w Laboratorium dwa mosty łączą oba brzegi rzeki, dojazd automatycznie omija przeszkody i ogień (A\*), a podczas rysowania trasy nieprzejezdny odcinek podświetla się na czerwono. Kliknięcie jednostki w panelu **Jednostki** centruje kamerę, a przycisk `■`/`✕` przerywa zadanie lub odwołuje pojazd do bazy.
+- **Skały, piargi i mokradła** tworzą niepalne strefy widoczne na minimapie. Rzeka (poza mostami) i skały blokują przejazd. Piarg spowalnia oba pojazdy, a przez mokradło może przejechać tylko buldożer. Na stromym terenie oba pojazdy zwalniają.
 
 ## Analiza po akcji, mapy DEM i linki do scenariuszy
 

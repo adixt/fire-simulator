@@ -4,7 +4,7 @@ import { gridToWorld, worldToGrid } from './coordinates.js';
 const LANE_ROWS = 48;
 const HULL_MARGIN = 1.8;
 
-export function findRiverLanes({ riverMask }) {
+export function findRiverLanes({ riverMask, bridgeMask }) {
   const centres = [];
   for (let gz = 0; gz < GRID_N; gz++) {
     let first = -1;
@@ -21,13 +21,13 @@ export function findRiverLanes({ riverMask }) {
   for (let row = 4; row + LANE_ROWS < GRID_N - 4; row += 12) {
     const entry = centres[row];
     const exit = centres[row + LANE_ROWS];
-    if (!entry || !exit || !isWaterCorridor(riverMask, entry, exit)) continue;
+    if (!entry || !exit || !isWaterCorridor(riverMask, bridgeMask, entry, exit)) continue;
     lanes.push({ entry, exit });
   }
   return lanes;
 }
 
-function isWaterCorridor(mask, entry, exit) {
+function isWaterCorridor(mask, bridgeMask, entry, exit) {
   const dx = exit.x - entry.x;
   const dz = exit.z - entry.z;
   const checks = Math.ceil(Math.hypot(dx, dz) / (CELL_SIZE * 0.5));
@@ -38,6 +38,11 @@ function isWaterCorridor(mask, entry, exit) {
     for (const margin of [-HULL_MARGIN, 0, HULL_MARGIN]) {
       const { gx, gz } = worldToGrid(x + margin, z);
       if (!mask[gz * GRID_N + gx]) return false;
+      if (bridgeMask) {
+        for (let bz = Math.max(0, gz - 3); bz <= Math.min(GRID_N - 1, gz + 3); bz++) {
+          if (bridgeMask[bz * GRID_N + gx]) return false;
+        }
+      }
     }
   }
   return true;

@@ -8,6 +8,8 @@ export function createParticles(scene, queueAction) {
   return {
     spawnSmoke: smoke.spawnSmoke,
     spawnAirDropSteam: smoke.spawnAirDropSteam,
+    spawnDropCurtain: smoke.spawnDropCurtain,
+    spawnWaterSplash: smoke.spawnWaterSplash,
     spawnSpottingEmber: embers.spawnSpottingEmber,
     update(dt, flameMesh, windData, sampleHeightWorld) {
       smoke.update(dt, flameMesh, windData);

@@ -83,6 +83,7 @@ export function createTreeMaterial(sharedUniforms, isCrown) {
         float fuelC = cr.g;
 
         if (uIsCrown > 0.5 && fuelC < 0.06) discard;
+        if (uIsCrown < 0.5 && charred >= 0.20 && charred < 0.44 && fuelC < 0.04 && cr.a < 0.04 && st.r < 0.08) discard;
 
         if (uViewMode == 1) {
           float thermal = uIsCrown > 0.5 ? decodeTemperature(0.0, cr.r, 0.0) : decodeTemperature(st.r, 0.0, cr.b);

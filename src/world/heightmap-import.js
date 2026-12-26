@@ -73,6 +73,7 @@ export function createDemScenario(baseScenario, { heightMap, waterMask, name = '
     initialFires: [],
     storm: false,
     canyon: false,
+    bridges: [],
     customDem: { heightMap, waterMask, name: cleanName }
   };
 }

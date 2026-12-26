@@ -80,7 +80,7 @@ export function generateWorldData(mission) {
     }
   }
 
-  const roadMask = applyGroundFeatures(mission, { heightMap, riverMask, fuelG, fuelU, fuelC });
+  const { roadMask, bridgeMask, bridges } = applyGroundFeatures(mission, { heightMap, riverMask, fuelG, fuelU, fuelC });
 
   for (let gz = 1; gz < GRID_N - 1; gz++) {
     for (let gx = 1; gx < GRID_N - 1; gx++) {
@@ -90,6 +90,6 @@ export function generateWorldData(mission) {
     }
   }
 
-  const world = { heightMap, slopeX, slopeZ, riverMask, roadMask, speciesMap, fuelG, fuelU, fuelC };
+  const world = { heightMap, slopeX, slopeZ, riverMask, roadMask, bridgeMask, bridges, speciesMap, fuelG, fuelU, fuelC };
   return { ...world, terrainMask: createObstacleMask(mission, world) };
 }

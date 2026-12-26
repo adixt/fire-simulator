@@ -76,22 +76,22 @@
         <span class="tool-name">🔥 Ogień / Zaporowy</span>
         <span class="tool-cost" data-cost="ignite">Darmowe</span>
       </button>
-      <button class="tool-btn" data-tool="water" title="Kliknij, aby zrzucić wodę, lub przeciągnij, aby wyznaczyć nalot">
+      <button class="tool-btn" data-tool="water" title="Kliknij lub przeciągnij pas zrzutu wody (w Laboratorium maks. 85 m, 2 Canadairy z tankowaniem na rzece)">
         <span class="key">2</span>
         <span class="tool-name">✈️ Canadair CL-415</span>
         <span class="tool-cost" data-cost="water">120 pkt</span>
       </button>
-      <button class="tool-btn" data-tool="retardant" title="Kliknij, aby zrzucić retardant, lub przeciągnij, aby wyznaczyć nalot">
+      <button class="tool-btn" data-tool="retardant" title="Kliknij lub przeciągnij pas zrzutu retardantu (w Laboratorium maks. 85 m, 2 tankowce z przeładowaniem)">
         <span class="key">3</span>
         <span class="tool-name">🛩️ Phos-Chek</span>
         <span class="tool-cost" data-cost="retardant">220 pkt</span>
       </button>
-      <button class="tool-btn" data-tool="firebreak" title="Przeciągnij, aby wyznaczyć trasę. Dochodzi 8 pkt za każde rozpoczęte 5 m pasa.">
+      <button class="tool-btn" data-tool="firebreak" title="Przeciągnij, aby wyznaczyć pas mineralny bez drzew. W Laboratorium do 3 buldożerów naraz (8 pkt / 5 m).">
         <span class="key">4</span>
         <span class="tool-name">🚜 Buldożer</span>
         <span class="tool-cost" data-cost="firebreak">od 60 pkt</span>
       </button>
-      <button class="tool-btn" data-tool="truck" title="Kliknij, aby zrosić punkt, lub przeciągnij, aby wyznaczyć trasę. Dochodzi 8 pkt za każde rozpoczęte 5 m pracy.">
+      <button class="tool-btn" data-tool="truck" title="Kliknij punkt (pozycja obronna z działkiem 20 m) lub przeciągnij trasę. W Laboratorium do 4 wozów ze zbiornikiem wody.">
         <span class="key">5</span>
         <span class="tool-name">🚒 Wóz gaśniczy</span>
         <span class="tool-cost" data-cost="truck">od 40 pkt</span>
@@ -191,9 +191,11 @@
       <div class="card-header">JEDNOSTKI</div>
       <div class="unit-status">
         <span>Canadair</span><strong id="unit-canadair">Gotowy</strong>
+        <span id="label-retardant" class="hidden">Phos-Chek</span><strong id="unit-retardant" class="hidden">—</strong>
         <span>Buldożer</span><strong id="unit-firebreak">Do dyspozycji</strong>
         <span>Wóz gaśniczy</span><strong id="unit-truck">Do dyspozycji</strong>
       </div>
+      <div id="fleet-list" class="fleet-list hidden"></div>
     </div>
 
     <div id="forecast-box" class="info-card">

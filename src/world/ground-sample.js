@@ -10,7 +10,7 @@ export function sampleGround(world, textures, x, z) {
   const surface = textures.stateData[offset] * SURFACE_TEMPERATURE_SPAN;
   const crown = textures.crownData[offset] * CROWN_TEMPERATURE_SPAN;
   return {
-    terrain: world.riverMask[cell] ? RIVER : world.roadMask[cell] ? ROAD : world.terrainMask[cell],
+    terrain: world.bridgeMask?.[cell] ? ROAD : world.riverMask[cell] ? RIVER : world.roadMask[cell] ? ROAD : world.terrainMask[cell],
     slope: Math.hypot(world.slopeX[cell], world.slopeZ[cell]),
     heat: T_AMB + Math.max(surface, crown) / 255
   };

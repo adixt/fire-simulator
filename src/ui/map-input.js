@@ -9,7 +9,9 @@ const RING_COLORS = {
 };
 
 export function bindMapInput(canvas, {
-  scene, camera, getTerrain, getTool, useTool, airDrop, groundOrder, dropPreview, groundPreview, selectTool, togglePause
+  scene, camera, getTerrain, getTool, useTool, airDrop, groundOrder,
+  dropPreview, groundPreview, selectTool, togglePause,
+  validateGroundPreview = null, getMaxDropLength = null
 }) {
   let gesture;
   const cursorRing = new THREE.Mesh(
@@ -56,17 +58,20 @@ export function bindMapInput(canvas, {
     cursorRing.position.set(pt.x, pt.y + 0.6, pt.z);
     const activeTool = getTool();
     cursorRing.material.color.setHex(RING_COLORS[activeTool] || 0xffffff);
+    cursorRing.scale.setScalar(activeTool === 'truck' ? 1.2 : 1.0);
 
     if (activeTool === 'inspect') useTool(activeTool, pt, false);
     if (gesture?.pointerId !== e.pointerId) return;
     if (gesture.air) {
-      dropPreview.show(gesture.start, pt, gesture.tool);
+      dropPreview.show(gesture.start, pt, gesture.tool, getMaxDropLength ? getMaxDropLength() : Infinity);
     } else if (gesture.ground) {
       if (pt.distanceTo(gesture.last) >= 3) {
         gesture.points.push(pt);
         gesture.last = pt;
       }
-      groundPreview.show([...gesture.points, pt], gesture.tool);
+      const previewPoints = [...gesture.points, pt];
+      const valid = validateGroundPreview ? validateGroundPreview(gesture.tool, previewPoints) : true;
+      groundPreview.show(previewPoints, gesture.tool, valid);
     } else if (pt.distanceTo(gesture.last) > 4.2) {
       useTool(gesture.tool, pt, true);
       gesture.last = pt;

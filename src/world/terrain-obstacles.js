@@ -38,7 +38,7 @@ export function createObstacleMask(mission, world) {
     const river = customDem ? null : riverProfile(z, mission.canyon);
     for (let gx = 0; gx < GRID_N; gx++) {
       const i = gz * GRID_N + gx;
-      if (riverMask[i] || roadMask[i]) continue;
+      if (riverMask[i] || roadMask[i] || world.bridgeMask?.[i]) continue;
       const x = -HALF_WORLD + (gx + 0.5) * CELL_SIZE;
       const patch = terrainNoise(x * 0.034 + 11, z * 0.030 - 5);
       const grade = Math.hypot(slopeX[i], slopeZ[i]);

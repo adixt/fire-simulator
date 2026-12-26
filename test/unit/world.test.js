@@ -4,7 +4,8 @@ import { GRID_N, HALF_WORLD } from '../../src/config.js';
 import { MISSIONS } from '../../src/game/scenarios.js';
 import { gridToWorld, sampleHeightWorld, worldToGrid } from '../../src/world/coordinates.js';
 import { generateWorldData } from '../../src/world/generate.js';
-import { ROCK, SCREE, WETLAND } from '../../src/world/terrain-types.js';
+import { sampleGround } from '../../src/world/ground-sample.js';
+import { ROAD, ROCK, SCREE, WETLAND } from '../../src/world/terrain-types.js';
 
 test('cell centres round-trip to their indices and remote positions clamp to the world', () => {
   for (const [gx, gz] of [[0, 0], [112, 78], [GRID_N - 1, GRID_N - 1]]) {
@@ -51,3 +52,24 @@ for (const mission of Object.values(MISSIONS)) {
     }
   });
 }
+
+test('sandbox generates two river bridges sampled as passable road without breaking mask separation', () => {
+  const world = generateWorldData(MISSIONS.sandbox);
+  assert.equal(world.bridges.length, 2);
+  let bridgeCells = 0;
+  const emptyTextures = {
+    stateData: new Uint8Array(GRID_N * GRID_N * 4),
+    crownData: new Uint8Array(GRID_N * GRID_N * 4)
+  };
+  for (let i = 0; i < world.bridgeMask.length; i++) {
+    if (!world.bridgeMask[i]) continue;
+    bridgeCells++;
+    assert.equal(world.riverMask[i], 1);
+    assert.equal(world.roadMask[i], 0);
+    assert.equal(world.terrainMask[i], 0);
+    const { x, z } = gridToWorld(i % GRID_N, Math.floor(i / GRID_N));
+    assert.equal(sampleGround(world, emptyTextures, x, z).terrain, ROAD);
+  }
+  assert.ok(bridgeCells > 20);
+  assert.equal(generateWorldData(MISSIONS.village).bridges.length, 0);
+});

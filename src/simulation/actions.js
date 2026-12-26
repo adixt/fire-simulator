@@ -64,10 +64,13 @@ export function applyAction(state, cmd) {
         Tu[i] = T_AMB + (Tu[i] - T_AMB) * (1.0 - 0.55 * str);
         Tc[i] = T_AMB + (Tc[i] - T_AMB) * (1.0 - 0.55 * str);
       } else if (cmd.action === 'firebreak') {
-        Fg[i] *= 0.04;
-        Fu[i] *= 0.05;
-        Fc[i] *= 0.12;
+        Fg[i] = 0;
+        Fu[i] = 0;
+        Fc[i] = 0;
         Tg[i] = Math.min(Tg[i], 90);
+        Tu[i] = Math.min(Tu[i], 90);
+        Tc[i] = Math.min(Tc[i], 90);
+        emberHeat[i] *= 0.15;
         charMap[i] = Math.max(charMap[i], 0.35);
       }
     }

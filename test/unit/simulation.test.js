@@ -51,9 +51,15 @@ test('retardant blocks normal ignition, and a firebreak removes fuel from all th
   assert.equal(state.Tg[INDEX], T_AMB);
   applyAction(state, { action: 'lightning', ...CENTRE });
   assert.ok(state.Tc[INDEX] > T_AMB);
+  state.emberHeat[INDEX] = 200;
+  state.Tu[INDEX] = 400;
+  state.Tc[INDEX] = 500;
   applyAction(state, { action: 'firebreak', ...CENTRE });
   assert.equal(state.Tg[INDEX], 90);
-  assert.ok([state.Fg, state.Fu, state.Fc].every(layer => layer[INDEX] < 0.13));
+  assert.equal(state.Tu[INDEX], 90);
+  assert.equal(state.Tc[INDEX], 90);
+  assert.ok(state.emberHeat[INDEX] < 40);
+  assert.ok([state.Fg, state.Fu, state.Fc].every(layer => layer[INDEX] === 0));
 });
 
 test('snapshot encodes heat and excludes roads and rivers from burned land', () => {
