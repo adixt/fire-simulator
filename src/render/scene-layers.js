@@ -16,7 +16,7 @@ import { createWindArrows } from './wind-arrows.js';
 
 export function createSceneLayers({
   scene, uniforms, queueAction, sampleHeight, playTone, getRiverLanes, getCruiseAltitude,
-  getBridges = () => [], findWaterPoint = () => null
+  getBridges = () => [], findWaterPoint = () => null, sfx = {}
 }) {
   const terrain = createTerrain(scene, uniforms);
   const bridges = createBridges(scene);
@@ -40,9 +40,11 @@ export function createSceneLayers({
       for (const offset of [-1.6, 0, 1.6]) {
         particles.spawnSmoke(point.x + offset, point.y - 1.1, point.z, 2.2, true);
       }
+      sfx.onWaterSpray?.(0.55);
     },
     onDropRelease: (pos, dir, type) => {
       particles.spawnDropCurtain(pos.x, pos.y, pos.z, dir.x, dir.z, type);
+      sfx.onAirSplash?.(type === 'retardant');
     }
   });
   const helicopters = createHelicopters(scene, {
@@ -52,9 +54,11 @@ export function createSceneLayers({
     findWaterPoint,
     onDropRelease: (pos, dir, type) => {
       particles.spawnDropCurtain(pos.x, pos.y, pos.z, dir.x, dir.z, type);
+      sfx.onAirSplash?.(false);
     },
     onDipWater: point => {
       particles.spawnWaterSplash(point.x, sampleHeight(point.x, point.z), point.z);
+      sfx.onWaterSpray?.(0.55);
     }
   });
 

@@ -68,6 +68,18 @@ export function startSimulator(canvas, minimapCanvas) {
   const hud = createHud();
   const audio = new AudioEngine();
   const playTone = audio.playTone.bind(audio);
+  const throttleSfx = (fn, minMs) => {
+    let last = -Infinity;
+    return (...args) => {
+      const now = performance.now();
+      if (now - last < minMs) return;
+      last = now;
+      fn(...args);
+    };
+  };
+  const playWaterSpray = throttleSfx(intensity => audio.playWaterSpray(intensity), 320);
+  const playBulldozerScrape = throttleSfx(() => audio.playBulldozerScrape(), 280);
+  const playAirSplash = throttleSfx(isRetardant => audio.playAirSplash(isRetardant), 420);
   const worker = createWorkerClient({
     onSnapshot: snapshot => onSnapshot(snapshot),
     onInspect: hud.showInspection,
@@ -88,7 +100,8 @@ export function startSimulator(canvas, minimapCanvas) {
     getRiverLanes: () => riverLanes,
     getCruiseAltitude: () => cruiseAltitude,
     getBridges: () => world?.bridges ?? [],
-    findWaterPoint
+    findWaterPoint,
+    sfx: { onWaterSpray: playWaterSpray, onAirSplash: playAirSplash }
   });
   const quality = createQualityController(level => {
     viewport.setQuality(level);
@@ -133,18 +146,24 @@ export function startSimulator(canvas, minimapCanvas) {
     sampleGround: sampleTerrain,
     queueAction: worker.queue,
     onWork: unit => {
-      if (unit.tool === 'truck') layers.particles.spawnSmoke(unit.x, sampleHeight(unit.x, unit.z) + 1.5, unit.z, 3.2, true);
+      if (unit.tool === 'truck') {
+        layers.particles.spawnSmoke(unit.x, sampleHeight(unit.x, unit.z) + 1.5, unit.z, 3.2, true);
+        playWaterSpray(0.75);
+      } else {
+        playBulldozerScrape();
+      }
     },
     findFireTarget,
     findWaterPoint,
     onCannonFire: (_unit, target) => {
       layers.particles.spawnWaterSplash(target.x, sampleHeight(target.x, target.z), target.z);
+      playWaterSpray(1.0);
     }
   });
   const minimap = createMinimap(minimapCanvas, {
     onNavigate: (x, z) => viewport.moveTarget(x, sampleHeight(x, z), z)
   });
-  const drawMinimap = () => minimap.draw(world, textures, mission.buildings, view, groundFleet.units);
+  const drawMinimap = () => minimap.draw(world, textures, mission.buildings, view, groundFleet.units, selectedUnitId);
   const refreshUnits = () => hud.showUnits(
     layers.aircraft.waterStatus,
     groundFleet.units,
@@ -167,7 +186,11 @@ export function startSimulator(canvas, minimapCanvas) {
     groundFleet, showToast: hud.showToast, getMaxDropLength,
     dispatchHelicopter: layers.helicopters.dispatch,
     canDispatchHelicopter: layers.helicopters.canDispatch,
-    getSelectedUnitId: () => selectedUnitId
+    getSelectedUnitId: () => selectedUnitId,
+    sfx: {
+      onTruckDispatch: () => audio.playSirenBlip(),
+      onHeliDispatch: () => audio.playHeliChop()
+    }
   });
   const strikeLightning = action => {
     worker.queue(action);
@@ -241,6 +264,7 @@ export function startSimulator(canvas, minimapCanvas) {
       if (!selectedUnitId) return;
       selectedUnitId = null;
       refreshUnits();
+      drawMinimap();
     }
   });
 
@@ -254,6 +278,7 @@ export function startSimulator(canvas, minimapCanvas) {
     if (selectedUnitId && groundFleet.units.get(selectedUnitId)?.tool !== tool) {
       selectedUnitId = null;
       refreshUnits();
+      drawMinimap();
     }
     activeTool = tool;
     hud.selectTool(tool);
@@ -300,6 +325,7 @@ export function startSimulator(canvas, minimapCanvas) {
       }
     }
     refreshUnits();
+    drawMinimap();
   }
   function stopOrRecallUnit(unitId) {
     const unit = groundFleet.units.get(unitId);

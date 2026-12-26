@@ -67,3 +67,53 @@ test('master gain controls ambience and effects and retains the selected volume 
   assert.equal(audio.toggle(), true);
   assert.equal(gains[0].gain.value, 0.65);
 });
+
+test('unit SFX methods are silent when muted and route through masterGain when enabled', t => {
+  const gains = [];
+  const originalWindow = globalThis.window;
+  globalThis.window = {
+    AudioContext: class {
+      state = 'running';
+      currentTime = 2;
+      sampleRate = 100;
+      destination = {};
+      createBuffer() { return { getChannelData: () => new Float32Array(this.sampleRate * 2) }; }
+      createBufferSource() { return new AudioNode(); }
+      createBiquadFilter() {
+        const node = new AudioNode();
+        node.frequency = { value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {} };
+        return node;
+      }
+      createGain() {
+        const node = new Gain();
+        gains.push(node);
+        return node;
+      }
+      createOscillator() {
+        const node = new AudioNode();
+        node.frequency = { setValueAtTime() {}, exponentialRampToValueAtTime() {} };
+        return node;
+      }
+    }
+  };
+  t.after(() => { globalThis.window = originalWindow; });
+
+  const audio = new AudioEngine();
+  audio.playWaterSpray();
+  audio.playBulldozerScrape();
+  audio.playAirSplash(true);
+  audio.playSirenBlip();
+  audio.playHeliChop();
+  assert.equal(gains.length, 0);
+
+  audio.toggle();
+  const baseCount = gains.length;
+  assert.equal(baseCount, 3);
+  audio.playWaterSpray(0.8);
+  audio.playBulldozerScrape();
+  audio.playAirSplash(true);
+  audio.playSirenBlip();
+  audio.playHeliChop();
+  assert.ok(gains.length >= baseCount + 8);
+  assert.ok(gains.slice(baseCount).every(gain => gain.target === gains[0]));
+});

@@ -8,7 +8,8 @@ export function createTools({
   getMaxDropLength = () => Infinity,
   dispatchHelicopter = () => null,
   canDispatchHelicopter = () => false,
-  getSelectedUnitId = () => null
+  getSelectedUnitId = () => null,
+  sfx = {}
 }) {
   function charge(cost) {
     if (spend(cost)) return true;
@@ -41,6 +42,7 @@ export function createTools({
     if (!charge(plan.cost)) return;
     const unit = groundFleet.dispatch(tool, plan);
     const label = unit?.label ?? plan.label ?? (tool === 'firebreak' ? 'Buldożer' : 'Wóz gaśniczy');
+    if (tool === 'truck') sfx.onTruckDispatch?.();
     if (plan.isClickDefend) {
       showToast(`🚒 ${label} jedzie na pozycję obronną.`);
     } else {
@@ -63,6 +65,7 @@ export function createTools({
       }
       if (!charge(TOOL_COSTS.heli)) return;
       dispatchHelicopter(point);
+      sfx.onHeliDispatch?.();
       showToast('🚁 Śmigłowiec Bambi Bucket w drodze do zrzutu!');
     }
   };
