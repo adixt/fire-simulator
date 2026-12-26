@@ -1,4 +1,4 @@
-import { GRID_N, HALF_WORLD, TILE_SIZE, TILES_N, WORLD_SIZE } from '../config.js';
+import { FLUID_N, GRID_N, HALF_WORLD, TILE_SIZE, TILES_N, WORLD_SIZE } from '../config.js';
 import { TIMELAPSE_SIZE } from '../game/aar-recorder.js';
 import { worldToGrid } from '../world/coordinates.js';
 import { ROCK, SCREE, WETLAND } from '../world/terrain-types.js';
@@ -10,7 +10,47 @@ export function createMinimap(miniCanvas, { onNavigate }) {
   let captureCanvas;
   let captureCtx;
 
-  function draw(worldData, { stateData, crownData, tileMaskData }, buildingStates, viewMode, units) {
+  function drawFireFrontArrows(stateData, crownData, windData) {
+    if (!windData) return;
+    const fScale = FLUID_N / GRID_N;
+    miniCtx.strokeStyle = 'rgba(255, 224, 130, 0.85)';
+    miniCtx.lineWidth = 1.2;
+    for (let gz = 8; gz < GRID_N - 8; gz += 16) {
+      for (let gx = 8; gx < GRID_N - 8; gx += 16) {
+        let hot = false;
+        for (let dz = -4; dz <= 4 && !hot; dz += 4) {
+          for (let dx = -4; dx <= 4; dx += 4) {
+            const o = ((gz + dz) * GRID_N + (gx + dx)) * 4;
+            if (Math.max(stateData[o], crownData[o]) > 95) {
+              hot = true;
+              break;
+            }
+          }
+        }
+        if (!hot) continue;
+        const fx = Math.min(FLUID_N - 1, Math.floor(gx * fScale));
+        const fz = Math.min(FLUID_N - 1, Math.floor(gz * fScale));
+        const wi = (fz * FLUID_N + fx) * 4;
+        const wvx = (windData[wi] / 127.5 - 1.0) * 32;
+        const wvz = (windData[wi + 1] / 127.5 - 1.0) * 32;
+        const mag = Math.hypot(wvx, wvz);
+        if (mag <= 1.2) continue;
+        const ux = wvx / mag;
+        const uz = wvz / mag;
+        const ex = gx + ux * 7;
+        const ez = gz + uz * 7;
+        miniCtx.beginPath();
+        miniCtx.moveTo(gx, gz);
+        miniCtx.lineTo(ex, ez);
+        miniCtx.lineTo(ex - ux * 2.5 - uz * 2, ez - uz * 2.5 + ux * 2);
+        miniCtx.moveTo(ex, ez);
+        miniCtx.lineTo(ex - ux * 2.5 + uz * 2, ez - uz * 2.5 - ux * 2);
+        miniCtx.stroke();
+      }
+    }
+  }
+
+  function draw(worldData, { stateData, crownData, windData, tileMaskData }, buildingStates, viewMode, units, selectedUnitId = null) {
     if (!worldData) return;
     const d = miniImg.data;
     for (let i = 0; i < GRID_N * GRID_N; i++) {
@@ -64,8 +104,26 @@ export function createMinimap(miniCanvas, { onNavigate }) {
       }
     }
 
+    drawFireFrontArrows(stateData, crownData, windData);
+
     for (const unit of units.values()) {
       const { gx, gz } = worldToGrid(unit.x, unit.z);
+      if (unit.sprayTarget) {
+        const target = worldToGrid(unit.sprayTarget.x, unit.sprayTarget.z);
+        miniCtx.strokeStyle = 'rgba(123, 238, 255, 0.9)';
+        miniCtx.lineWidth = 1.5;
+        miniCtx.beginPath();
+        miniCtx.moveTo(gx + 0.5, gz + 0.5);
+        miniCtx.lineTo(target.gx + 0.5, target.gz + 0.5);
+        miniCtx.stroke();
+      }
+      if (unit.id === selectedUnitId) {
+        miniCtx.beginPath();
+        miniCtx.arc(gx + 0.5, gz + 0.5, 4.5, 0, Math.PI * 2);
+        miniCtx.strokeStyle = '#38d9f5';
+        miniCtx.lineWidth = 1.5;
+        miniCtx.stroke();
+      }
       miniCtx.fillStyle = unit.status === 'cut-off' ? '#ff4040'
         : (unit.status === 'refilling' || unit.status === 'defending') ? '#38d9f5'
         : `#${GROUND_TOOLS[unit.tool].color.toString(16)}`;
@@ -84,6 +142,12 @@ export function createMinimap(miniCanvas, { onNavigate }) {
       }
       miniCtx.fillStyle = b.destroyed ? '#ff3b3b' : b.threatened ? '#ffbc46' : '#38f59d';
       miniCtx.fillRect(gx - 2, gz - 2, 5, 5);
+      if (!b.destroyed && b.hp < 99.5) {
+        miniCtx.fillStyle = 'rgba(10, 14, 20, 0.9)';
+        miniCtx.fillRect(gx - 5, gz + 4, 10, 2);
+        miniCtx.fillStyle = b.hp >= 65 ? '#38d39f' : b.hp >= 30 ? '#f5b938' : '#ff4757';
+        miniCtx.fillRect(gx - 5, gz + 4, Math.max(1, Math.round(10 * Math.max(0, b.hp) / 100)), 2);
+      }
     }
   }
 
