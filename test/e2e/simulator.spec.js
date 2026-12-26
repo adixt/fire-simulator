@@ -108,6 +108,8 @@ test('the Pages artifact runs the simulator, air drops and alerts from the proje
     await expect(toast).toContainText('przyjął trasę');
     await expect(page.locator('#fleet-list')).toBeVisible();
     await expect(page.locator('#unit-firebreak')).toHaveText('2/3 wolne');
+    await page.locator('[data-unit-focus="1"]').first().click();
+    await expect(page.locator('.fleet-row.selected')).toHaveCount(1);
     const speed = page.locator('#btn-speed');
     await speed.click();
     await speed.click();
@@ -118,9 +120,10 @@ test('the Pages artifact runs the simulator, air drops and alerts from the proje
     await page.locator('#btn-reset').click();
   });
 
-  await test.step('fly a drawn water route and a quick retardant sortie', async () => {
+  await test.step('fly a drawn water route, retardant sortie and helicopter drop', async () => {
     await expect(page.locator('#unit-canadair')).toHaveText('2/2 gotowe');
     await expect(page.locator('#unit-retardant')).toHaveText('2/2 gotowe');
+    await expect(page.locator('#unit-heli')).toHaveText('2/2 gotowe');
     await page.locator('[data-tool="water"]').click();
     await page.mouse.move(350, 365);
     await page.mouse.down();
@@ -134,6 +137,12 @@ test('the Pages artifact runs the simulator, air drops and alerts from the proje
     await page.mouse.click(405, 375);
     await expect(toast).toContainText('kursie zrzutu retardantu');
     await expect(page.locator('#unit-retardant')).toContainText('1/2');
+
+    await page.locator('[data-tool="heli"]').click();
+    await page.mouse.click(380, 320);
+    await expect(toast).toContainText('Bambi Bucket');
+    await expect(page.locator('#unit-heli')).toContainText('1/2');
+
     const speed = page.locator('#btn-speed');
     await speed.click();
     await speed.click();
@@ -143,17 +152,18 @@ test('the Pages artifact runs the simulator, air drops and alerts from the proje
 
   await test.step('switch campaigns and see a nearby strike trigger an alarm on the minimap', async () => {
     const campaignHud = {
-      canyon: ['Gotowy', '2/2 gotowe', '2/2 wolne', '2/2 wolne'],
-      storm: ['2/2 gotowe', '1/1 gotowy', '2/2 wolne', '3/3 wolne'],
-      village: ['Gotowy', '1/1 gotowy', '2/2 wolne', '3/3 wolne']
+      canyon: ['Gotowy', '2/2 gotowe', '1/1 gotowy', '2/2 wolne', '2/2 wolne'],
+      storm: ['2/2 gotowe', '1/1 gotowy', '1/1 gotowy', '2/2 wolne', '3/3 wolne'],
+      village: ['Gotowy', '1/1 gotowy', '1/1 gotowy', '2/2 wolne', '3/3 wolne']
     };
     for (const [id, survivors] of [['canyon', '3/3'], ['storm', '2/2'], ['village', '6/6']]) {
       await page.getByRole('button', { name: 'MISJE', exact: true }).click();
       await page.locator(`[data-mission="${id}"] button`).click();
       await expect(page.locator('#stat-buildings')).toHaveText(survivors);
-      const [canadair, retardant, dozer, truck] = campaignHud[id];
+      const [canadair, retardant, heli, dozer, truck] = campaignHud[id];
       await expect(page.locator('#unit-canadair')).toHaveText(canadair);
       await expect(page.locator('#unit-retardant')).toHaveText(retardant);
+      await expect(page.locator('#unit-heli')).toHaveText(heli);
       await expect(page.locator('#unit-firebreak')).toHaveText(dozer);
       await expect(page.locator('#unit-truck')).toHaveText(truck);
       if (id === 'storm') {

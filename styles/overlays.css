@@ -15,6 +15,26 @@
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
 }
 
+.cursor-hint {
+  position: fixed;
+  pointer-events: none;
+  z-index: 35;
+  padding: 5px 10px;
+  border-radius: 7px;
+  background: rgba(11, 16, 24, 0.92);
+  border: 1px solid rgba(56, 217, 245, 0.5);
+  color: #e6eef8;
+  font-size: 11px;
+  font-family: var(--font-mono);
+  white-space: nowrap;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+
+.cursor-hint.error {
+  border-color: rgba(255, 71, 87, 0.78);
+  color: #ff9da6;
+}
+
 /* MODALS */
 .modal-backdrop {
   position: fixed;

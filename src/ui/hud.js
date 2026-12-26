@@ -19,11 +19,15 @@ const GROUND_STATUS = {
   defending: 'Obrona', refilling: 'Tankowanie',
   blocked: 'Ogień na trasie', 'cut-off': 'Odcięty przez ogień'
 };
+const HELI_STATUS = {
+  ready: 'Gotowy', approach: 'Dolot', drop: 'Zrzut', 'to-water': 'Po wodę', dip: 'Nabieranie'
+};
 
 export function createHud() {
   let toastTimer;
   let lastFleetSignature = '';
   const toast = byId('toast');
+  const cursorHint = byId('cursor-hint');
   const windSpeed = byId('sl-wind-speed');
   const windDir = byId('sl-wind-dir');
   const humidity = byId('sl-rh');
@@ -40,6 +44,18 @@ export function createHud() {
     toast.classList.remove('hidden');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => toast.classList.add('hidden'), 3200);
+  }
+
+  function showCursorHint(hint) {
+    if (!hint || !hint.text) {
+      cursorHint.classList.add('hidden');
+      return;
+    }
+    cursorHint.textContent = hint.text;
+    cursorHint.classList.toggle('error', Boolean(hint.isError));
+    cursorHint.style.left = `${Math.min(window.innerWidth - 220, hint.x + 14)}px`;
+    cursorHint.style.top = `${Math.max(12, hint.y - 28)}px`;
+    cursorHint.classList.remove('hidden');
   }
 
   function readWeather() {
@@ -84,6 +100,7 @@ export function createHud() {
     setText('insp-tile', 'Kafel —');
     for (const field of ['tg', 'tu', 'tc', 'embers', 'm', 'f', 'w', 'terrain']) setText(`insp-${field}`, '—');
     dropReport.classList.add('hidden');
+    cursorHint.classList.add('hidden');
     lastFleetSignature = '';
     fleetList.innerHTML = '';
     fleetList.classList.add('hidden');
@@ -146,7 +163,7 @@ export function createHud() {
     setText('insp-terrain', TERRAIN_LABELS[cell.terrain]);
   }
 
-  function renderFleetList(units, showWaterTank) {
+  function renderFleetList(units, showWaterTank, selectedUnitId) {
     const deployed = [...units.values()];
     if (!deployed.length) {
       if (lastFleetSignature !== '') {
@@ -157,7 +174,7 @@ export function createHud() {
       return;
     }
 
-    const signature = deployed.map(u => `${u.id}:${u.status}:${Math.round(u.water ?? 100)}:${showWaterTank ? 1 : 0}`).join('|');
+    const signature = deployed.map(u => `${u.id}:${u.status}:${Math.round(u.water ?? 100)}:${showWaterTank ? 1 : 0}:${u.id === selectedUnitId ? 1 : 0}`).join('|');
     if (signature === lastFleetSignature) return;
     lastFleetSignature = signature;
 
@@ -170,8 +187,9 @@ export function createHud() {
         : '';
       const actionTitle = unit.status === 'idle' ? 'Odwołaj do bazy' : 'Przerwij zadanie';
       const actionSymbol = unit.status === 'idle' ? '✕' : '■';
-      return `<div class="fleet-row">
-        <button type="button" class="fleet-focus" data-unit-focus="1" data-unit-id="${unit.id}" title="Wycentruj kamerę na jednostce">
+      const selectedClass = unit.id === selectedUnitId ? ' selected' : '';
+      return `<div class="fleet-row${selectedClass}">
+        <button type="button" class="fleet-focus" data-unit-focus="1" data-unit-id="${unit.id}" title="Zaznacz i wycentruj kamerę (Esc odznacza)">
           <span class="fleet-title-line"><span>${icon} ${unit.label}</span><span class="fleet-status">${statusText}</span></span>
           ${waterBar}
         </button>
@@ -183,7 +201,7 @@ export function createHud() {
     fleetList.classList.remove('hidden');
   }
 
-  function showUnits(waterStatus, units, aircraftFleet = null, groundSummary = null, showWaterTank = false) {
+  function showUnits(waterStatus, units, aircraftFleet = null, groundSummary = null, showWaterTank = false, heliFleet = null, selectedUnitId = null) {
     if (aircraftFleet?.water?.total > 1) {
       const { ready, total, activeStage } = aircraftFleet.water;
       setText('unit-canadair', ready === total ? `${ready}/${total} gotowe` : `${ready}/${total} • ${AIR_STATUS[activeStage]}`);
@@ -205,6 +223,18 @@ export function createHud() {
       }
     }
 
+    const hasHeli = (heliFleet?.total ?? 0) > 0;
+    byId('label-heli').classList.toggle('hidden', !hasHeli);
+    byId('unit-heli').classList.toggle('hidden', !hasHeli);
+    if (hasHeli) {
+      const { ready, total, activeStage } = heliFleet;
+      if (ready === total) {
+        setText('unit-heli', total === 1 ? '1/1 gotowy' : `${ready}/${total} gotowe`);
+      } else {
+        setText('unit-heli', `${ready}/${total} • ${HELI_STATUS[activeStage] ?? activeStage}`);
+      }
+    }
+
     for (const tool of ['firebreak', 'truck']) {
       const info = groundSummary?.[tool];
       if (info && info.total > 1) {
@@ -218,7 +248,7 @@ export function createHud() {
 
     const showFleet = Boolean(showWaterTank || (groundSummary && (groundSummary.firebreak.total > 1 || groundSummary.truck.total > 1)));
     if (showFleet) {
-      renderFleetList(units, showWaterTank);
+      renderFleetList(units, showWaterTank, selectedUnitId);
     } else if (lastFleetSignature !== '') {
       lastFleetSignature = '';
       fleetList.innerHTML = '';
@@ -236,7 +266,7 @@ export function createHud() {
       hideSummary,
       stopAar: () => aarView.stop()
     }),
-    showToast, readWeather, showWeather, showDayCycle, showDropReport,
+    showToast, showCursorHint, readWeather, showWeather, showDayCycle, showDropReport,
     showMission, showSummary, hideSummary, showTelemetry, showInspection, showWindShift, showUnits,
     setPaused: paused => setText('btn-pause', paused ? '▶' : '⏸'),
     selectTool: tool => document.querySelectorAll('.tool-btn').forEach(button => button.classList.toggle('active', button.dataset.tool === tool)),

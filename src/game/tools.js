@@ -1,11 +1,14 @@
 import { createDropRoute } from './air-drop.js';
 import { worldToGrid } from '../world/coordinates.js';
 
-const TOOL_COSTS = { water: 120, retardant: 220 };
+const TOOL_COSTS = { water: 120, retardant: 220, heli: 90 };
 
 export function createTools({
   spend, queue, inspect, spawnAircraft, canDispatchAircraft, groundFleet, showToast,
-  getMaxDropLength = () => Infinity
+  getMaxDropLength = () => Infinity,
+  dispatchHelicopter = () => null,
+  canDispatchHelicopter = () => false,
+  getSelectedUnitId = () => null
 }) {
   function charge(cost) {
     if (spend(cost)) return true;
@@ -29,7 +32,8 @@ export function createTools({
   }
 
   function groundOrder(tool, points) {
-    const plan = groundFleet.prepare(tool, points);
+    const preferredUnitId = getSelectedUnitId();
+    const plan = groundFleet.prepare(tool, points, preferredUnitId ? { preferredUnitId } : undefined);
     if (plan.error) {
       showToast(plan.error);
       return;
@@ -51,6 +55,15 @@ export function createTools({
     ignite(_point, isDrag, cell) {
       queue({ action: 'ignite', ...cell, radius: 5, strength: 1 });
       if (!isDrag) showToast('🔥 Wzniecono ogień / ogień zaporowy.');
+    },
+    heli(point) {
+      if (!canDispatchHelicopter(point)) {
+        showToast('🚁 Brak dostępnego śmigłowca lub źródła wody do nabrania.');
+        return;
+      }
+      if (!charge(TOOL_COSTS.heli)) return;
+      dispatchHelicopter(point);
+      showToast('🚁 Śmigłowiec Bambi Bucket w drodze do zrzutu!');
     }
   };
 

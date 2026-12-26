@@ -6,6 +6,7 @@ import { TRUCK_CANNON_RANGE, TRUCK_WATER_MAX, createGroundFleet, findNearestWate
 import { findGroundPath, groundSpeed, planGroundRoute, validateWorkPath } from '../../src/game/ground-route.js';
 import { MISSIONS } from '../../src/game/scenarios.js';
 import { RETARDANT_RELOAD_SECONDS, createAircraft } from '../../src/render/aircraft.js';
+import { HELI_DIP_SECONDS, HELI_DROP_SECONDS, createHelicopters } from '../../src/render/helicopter.js';
 import { GRID_N } from '../../src/config.js';
 import { gridToWorld, worldToGrid } from '../../src/world/coordinates.js';
 import { generateWorldData } from '../../src/world/generate.js';
@@ -320,4 +321,57 @@ test('all missions configure unified fleets and fire trucks refill at intact wat
 
   const burningSample = x => ({ ...plain, heat: x > 5 ? 400 : 22 });
   assert.deepEqual(findNearestWaterSource(0, 0, river, intactTank, burningSample), river[0]);
+});
+
+test('helicopters drop precision water, dip at water sources, enforce fleet limits and become ready again', () => {
+  const scene = new Scene();
+  const actions = [];
+  const curtains = [];
+  const dips = [];
+  const helis = createHelicopters(scene, {
+    queueAction: action => actions.push(action),
+    sampleHeightWorld: () => 5,
+    playTone: () => {},
+    findWaterPoint: () => ({ x: 40, z: 0 }),
+    onDropRelease: (_pos, _dir, type) => curtains.push(type),
+    onDipWater: point => dips.push(point)
+  });
+  helis.setLimit(2);
+  assert.equal(helis.fleetStatus.ready, 2);
+
+  assert.ok(helis.dispatch({ x: 0, z: 0 }));
+  assert.ok(helis.dispatch({ x: 10, z: 20 }));
+  assert.equal(helis.canDispatch({ x: 20, z: 20 }), false);
+  assert.equal(helis.fleetStatus.ready, 0);
+
+  for (let i = 0; i < 80; i++) helis.update(0.2);
+  assert.equal(actions.length, 2);
+  assert.ok(actions.every(a => a.action === 'water' && a.source === 'helicopter' && a.radius === 8));
+  assert.equal(curtains.length, 2);
+  assert.ok(dips.length >= 2);
+  assert.equal(helis.fleetStatus.ready, 2);
+  assert.ok(HELI_DROP_SECONDS > 0 && HELI_DIP_SECONDS > 0);
+
+  helis.clear();
+  assert.equal(scene.children.length, 0);
+});
+
+test('preferredUnitId redirects a specific busy or defending unit instead of an idle one', () => {
+  const fleet = createGroundFleet({
+    sampleGround: () => plain,
+    queueAction: () => {},
+    onWork: () => {}
+  });
+  fleet.configure({ limits: { firebreak: 2, truck: 2 }, enablePathfinding: true, enableTruckCannon: true });
+  const first = fleet.prepare('truck', [{ x: 0, z: 0 }, { x: 0.5, z: 0 }]);
+  fleet.dispatch('truck', first);
+  const second = fleet.prepare('truck', [{ x: 40, z: 0 }, { x: 40.5, z: 0 }]);
+  fleet.dispatch('truck', second);
+  fleet.update(1);
+  assert.equal(fleet.units.get('truck-1').status, 'defending');
+  fleet.cancelUnit('truck-2');
+  assert.equal(fleet.units.get('truck-2').status, 'idle');
+
+  const redirect = fleet.prepare('truck', [{ x: 10, z: 10 }, { x: 20, z: 10 }], { preferredUnitId: 'truck-1' });
+  assert.equal(redirect.unitId, 'truck-1');
 });

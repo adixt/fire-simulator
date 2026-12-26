@@ -2,16 +2,20 @@ import * as THREE from 'three';
 import { isAirDropTool } from '../game/air-drop.js';
 import { isGroundTool } from '../game/ground-route.js';
 
-const TOOL_KEYS = { Digit1: 'ignite', Digit2: 'water', Digit3: 'retardant', Digit4: 'firebreak', Digit5: 'truck', Digit6: 'inspect' };
+const TOOL_KEYS = {
+  Digit1: 'ignite', Digit2: 'water', Digit3: 'retardant',
+  Digit4: 'firebreak', Digit5: 'truck', Digit6: 'heli', Digit7: 'inspect'
+};
 const RING_COLORS = {
   ignite: 0xff6b2b, water: 0x38d9f5, retardant: 0xff3b3b,
-  firebreak: 0xf5b938, truck: 0x55e6c1, inspect: 0xffffff
+  firebreak: 0xf5b938, truck: 0x55e6c1, heli: 0x38f5b8, inspect: 0xffffff
 };
 
 export function bindMapInput(canvas, {
   scene, camera, getTerrain, getTool, useTool, airDrop, groundOrder,
   dropPreview, groundPreview, selectTool, togglePause,
-  validateGroundPreview = null, getMaxDropLength = null
+  previewGroundOrder = null, validateGroundPreview = null, getMaxDropLength = null,
+  onCursorHint = () => {}, onHoverPoint = () => {}, onEscape = () => {}
 }) {
   let gesture;
   const cursorRing = new THREE.Mesh(
@@ -36,6 +40,12 @@ export function bindMapInput(canvas, {
     return hits.length ? hits[0].point : null;
   }
 
+  function clearHoverFeedback() {
+    cursorRing.visible = false;
+    onHoverPoint(null);
+    if (!gesture) onCursorHint(null);
+  }
+
   canvas.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || e.shiftKey || gesture) return;
     const pt = getTerrainHit(e.clientX, e.clientY);
@@ -50,28 +60,48 @@ export function bindMapInput(canvas, {
   });
 
   window.addEventListener('pointermove', (e) => {
-    if (e.target !== canvas) { cursorRing.visible = false; return; }
+    if (e.target !== canvas) { clearHoverFeedback(); return; }
     const pt = getTerrainHit(e.clientX, e.clientY);
-    if (!pt) { cursorRing.visible = false; return; }
+    if (!pt) { clearHoverFeedback(); return; }
 
     cursorRing.visible = true;
     cursorRing.position.set(pt.x, pt.y + 0.6, pt.z);
     const activeTool = getTool();
     cursorRing.material.color.setHex(RING_COLORS[activeTool] || 0xffffff);
-    cursorRing.scale.setScalar(activeTool === 'truck' ? 1.2 : 1.0);
+    cursorRing.scale.setScalar(activeTool === 'heli' ? 1.5 : activeTool === 'truck' ? 1.2 : 1.0);
+    onHoverPoint(activeTool === 'truck' ? pt : null);
 
     if (activeTool === 'inspect') useTool(activeTool, pt, false);
     if (gesture?.pointerId !== e.pointerId) return;
     if (gesture.air) {
-      dropPreview.show(gesture.start, pt, gesture.tool, getMaxDropLength ? getMaxDropLength() : Infinity);
+      const maxLen = getMaxDropLength ? getMaxDropLength() : Infinity;
+      dropPreview.show(gesture.start, pt, gesture.tool, maxLen);
+      const rawLen = Math.hypot(pt.x - gesture.start.x, pt.z - gesture.start.z);
+      if (rawLen >= 1) {
+        const clamped = Number.isFinite(maxLen) && rawLen > maxLen;
+        const shown = clamped ? maxLen : rawLen;
+        const label = gesture.tool === 'water' ? '✈️ Woda' : '🛩️ Phos-Chek';
+        const suffix = Number.isFinite(maxLen)
+          ? `${Math.round(shown)} / ${maxLen} m${clamped ? ' (maks.)' : ''}`
+          : `${Math.round(shown)} m`;
+        onCursorHint({ x: e.clientX, y: e.clientY, text: `${label} • ${suffix}`, isError: false });
+      } else {
+        onCursorHint(null);
+      }
     } else if (gesture.ground) {
       if (pt.distanceTo(gesture.last) >= 3) {
         gesture.points.push(pt);
         gesture.last = pt;
       }
       const previewPoints = [...gesture.points, pt];
-      const valid = validateGroundPreview ? validateGroundPreview(gesture.tool, previewPoints) : true;
-      groundPreview.show(previewPoints, gesture.tool, valid);
+      if (previewGroundOrder) {
+        const info = previewGroundOrder(gesture.tool, previewPoints);
+        groundPreview.show(previewPoints, gesture.tool, info.valid);
+        onCursorHint(info.hint ? { x: e.clientX, y: e.clientY, text: info.hint, isError: !info.valid } : null);
+      } else {
+        const valid = validateGroundPreview ? validateGroundPreview(gesture.tool, previewPoints) : true;
+        groundPreview.show(previewPoints, gesture.tool, valid);
+      }
     } else if (pt.distanceTo(gesture.last) > 4.2) {
       useTool(gesture.tool, pt, true);
       gesture.last = pt;
@@ -82,6 +112,8 @@ export function bindMapInput(canvas, {
     gesture = undefined;
     dropPreview.hide();
     groundPreview.hide();
+    onCursorHint(null);
+    if (previewGroundOrder) previewGroundOrder(null, null);
   }
 
   window.addEventListener('pointerup', (e) => {
@@ -106,12 +138,13 @@ export function bindMapInput(canvas, {
     }
     keysHeld[e.code] = true;
     if (e.code === 'Space') { e.preventDefault(); togglePause(); }
+    if (e.code === 'Escape') { cancelGesture(); onEscape(); }
     if (TOOL_KEYS[e.code]) selectTool(TOOL_KEYS[e.code]);
   });
   window.addEventListener('keyup', (e) => { keysHeld[e.code] = false; });
   window.addEventListener('blur', () => {
     cancelGesture();
-    cursorRing.visible = false;
+    clearHoverFeedback();
     for (const key of Object.keys(keysHeld)) keysHeld[key] = false;
   });
   return { keysHeld, cancelGesture };

@@ -16,7 +16,7 @@ export const MISSIONS = {
     storm: false,
     canyon: false,
     bridges: [-56, 56],
-    fleet: { firebreak: 3, truck: 4, water: 2, retardant: 2 },
+    fleet: { firebreak: 3, truck: 4, water: 2, retardant: 2, heli: 2 },
     maxDropLength: 85,
     truckCannon: true,
     truckWaterTank: true
@@ -43,7 +43,7 @@ export const MISSIONS = {
     storm: false,
     canyon: false,
     bridges: [56],
-    fleet: { firebreak: 2, truck: 3, water: 1, retardant: 1 },
+    fleet: { firebreak: 2, truck: 3, water: 1, retardant: 1, heli: 1 },
     maxDropLength: 85,
     truckCannon: true,
     truckWaterTank: true
@@ -69,7 +69,7 @@ export const MISSIONS = {
     storm: false,
     canyon: true,
     bridges: [],
-    fleet: { firebreak: 2, truck: 2, water: 1, retardant: 2 },
+    fleet: { firebreak: 2, truck: 2, water: 1, retardant: 2, heli: 1 },
     maxDropLength: 85,
     truckCannon: true,
     truckWaterTank: true
@@ -93,7 +93,7 @@ export const MISSIONS = {
     storm: true,
     canyon: false,
     bridges: [-56, 56],
-    fleet: { firebreak: 2, truck: 3, water: 2, retardant: 1 },
+    fleet: { firebreak: 2, truck: 3, water: 2, retardant: 1, heli: 1 },
     maxDropLength: 85,
     truckCannon: true,
     truckWaterTank: true

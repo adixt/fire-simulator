@@ -9,6 +9,7 @@ export function applyAction(state, cmd) {
   const rad = Math.max(1, Math.ceil(cmd.radius || 5));
   const r2 = rad * rad;
   const airWater = cmd.action === 'water' && cmd.source === 'aircraft';
+  const heliWater = cmd.action === 'water' && cmd.source === 'helicopter';
   let releasedWater = 0;
   let evaporatedWater = 0;
   let vaporX = 0;
@@ -39,8 +40,9 @@ export function applyAction(state, cmd) {
       } else if (cmd.action === 'water') {
         const dose = (cmd.strength ?? 1.0) * falloff;
         let cool = dose;
-        if (airWater) {
-          cool *= waterRemainingAfterFlight(Math.max(Tg[i], Tu[i], Tc[i]));
+        if (airWater || heliWater) {
+          const retained = waterRemainingAfterFlight(Math.max(Tg[i], Tu[i], Tc[i]));
+          cool *= heliWater ? 0.5 + 0.5 * retained : retained;
           const evaporated = dose - cool;
           releasedWater += dose;
           evaporatedWater += evaporated;
