@@ -90,7 +90,7 @@ test('the Pages artifact runs the simulator, air drops and alerts from the proje
   await test.step('dispatch a bulldozer on a drawn land route', async () => {
     const map = page.locator('#minimap-canvas');
     const { width, height } = await map.boundingBox();
-    await map.click({ position: { x: width * (HALF_WORLD - 85) / WORLD_SIZE, y: height * (HALF_WORLD + 70) / WORLD_SIZE } });
+    await map.click({ position: { x: width * (HALF_WORLD + 70) / WORLD_SIZE, y: height * (HALF_WORLD - 50) / WORLD_SIZE } });
     await page.locator('[data-tool="firebreak"]').click();
     await page.mouse.move(380, 290);
     await page.mouse.down();
