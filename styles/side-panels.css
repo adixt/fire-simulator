@@ -20,6 +20,10 @@
   gap: 10px;
 }
 
+#right-panel > * {
+  flex-shrink: 0;
+}
+
 .section-title {
   font-size: 10px;
   font-weight: 700;
