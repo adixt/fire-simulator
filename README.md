@@ -1,19 +1,30 @@
 # PYROSIM 3D — Symulator Pożarów Lasu (GitHub Pages)
 
-Trójwymiarowy symulator rozprzestrzeniania się pożarów lasu w przeglądarce z fizyką działającą w **Inline Web Workerze (Blob)** i optymalizacją **Active Tile Chunking**.
+Trójwymiarowy symulator rozprzestrzeniania się pożarów lasu w przeglądarce. Fizyka działa w modułowym Web Workerze i wykorzystuje optymalizację **Active Tile Chunking**.
 
 ## Struktura plików
-- `index.html` — interfejs HUD, modale misji i `importmap` dla Three.js
-- `styles.css` — style paneli telemetrycznych
-- `app.js` — renderer Three.js, shadery GLSL (Blackbody, FLIR, zwęglenie), audio Web Audio API oraz inline Blob Web Worker (siatka 224×224×3 + Stable Fluids 80×80)
-- `.nojekyll` — wyłącza przetwarzanie Jekyll na GitHub Pages
+
+| Ścieżka | Zawartość |
+| --- | --- |
+| `index.html` | HUD, modale misji i `importmap` dla Three.js |
+| `styles.css`, `styles/` | Arkusz wejściowy oraz style bazowe, paska telemetrycznego, paneli i modali |
+| `app.js`, `src/simulator.js` | Punkt wejścia, połączenie modułów i pętla animacji |
+| `src/simulation/` | Web Worker, termodynamika 224×224×3, solver wiatru 80×80 i wymiana buforów z rendererem |
+| `src/world/` | Generowanie terenu, rzek i biomów oraz przeliczanie współrzędnych |
+| `src/render/` | Scena Three.js, shadery, efekty i ustawienia jakości grafiki |
+| `src/game/` | Scenariusze, budżet, cele misji, narzędzia i zdarzenia burzowe |
+| `src/ui/`, `src/audio/` | HUD, minimapa, obsługa sterowania i Web Audio |
+| `.nojekyll` | Wyłączenie przetwarzania Jekyll na GitHub Pages |
 
 ## Uruchomienie na GitHub Pages
-1. Wrzuć zawartość archiwum do katalogu głównego repozytorium na GitHubie.
+
+1. Umieść pliki projektu wraz z podkatalogami w katalogu głównym repozytorium na GitHubie.
 2. Włącz **Settings → Pages → Deploy from a branch (`main` / `/(root)`)**.
 
 ## Testowanie lokalne
-Uruchom lokalny serwer HTTP w folderze z plikami (ze względu na `type="module"`):
+
+Uruchom lokalny serwer HTTP w katalogu głównym projektu.
+
 ```bash
 python3 -m http.server 8000
 ```
