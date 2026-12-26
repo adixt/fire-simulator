@@ -4,6 +4,7 @@ import { GRID_N, HALF_WORLD } from '../../src/config.js';
 import { MISSIONS } from '../../src/game/scenarios.js';
 import { gridToWorld, sampleHeightWorld, worldToGrid } from '../../src/world/coordinates.js';
 import { generateWorldData } from '../../src/world/generate.js';
+import { ROCK, SCREE, WETLAND } from '../../src/world/terrain-types.js';
 
 test('cell centres round-trip to their indices and remote positions clamp to the world', () => {
   for (const [gx, gz] of [[0, 0], [112, 78], [GRID_N - 1, GRID_N - 1]]) {
@@ -22,17 +23,25 @@ test('world generation is repeatable for the same scenario seed', () => {
 });
 
 for (const mission of Object.values(MISSIONS)) {
-  test(`${mission.id} keeps roads fuel-free and building foundations flat`, () => {
+  test(`${mission.id} keeps roads and obstacles fuel-free and building foundations flat`, () => {
     const world = generateWorldData(mission);
     assert.equal(world.heightMap.length, GRID_N * GRID_N);
     let roads = 0;
+    const obstacles = new Set();
     for (let i = 0; i < world.roadMask.length; i++) {
+      if (world.terrainMask[i]) {
+        obstacles.add(world.terrainMask[i]);
+        assert.equal(world.riverMask[i], 0);
+        assert.equal(world.roadMask[i], 0);
+        assert.equal(world.fuelG[i] + world.fuelU[i] + world.fuelC[i], 0);
+      }
       if (!world.roadMask[i]) continue;
       roads++;
       assert.equal(world.riverMask[i], 0);
       assert.equal(world.fuelG[i] + world.fuelU[i] + world.fuelC[i], 0);
     }
     assert.ok(roads > 0);
+    assert.deepEqual(obstacles, new Set([ROCK, SCREE, WETLAND]));
     for (const { x, z, type } of mission.buildings) {
       const foundation = [sampleHeightWorld(world, x, z)];
       for (const [dx, dz] of [[4, 0], [-4, 0], [0, 4], [0, -4]]) {

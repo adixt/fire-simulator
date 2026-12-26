@@ -52,9 +52,9 @@ Podczas refaktoryzacji pod Web Workera część detali z wersji jednoplikowej Et
 * [x] **Dogaszanie zgliszczy (*Hotspots / Mop-up*):** spalone pnie mogą długo utrzymywać ukryty żar widoczny głównie w kamerze FLIR; nawrót wiatru potrafi je ponownie rozdmuchać.
 
 ### Faza 3 — Fizyczne jednostki taktyczne (Gameplay)
-* [ ] **Samolot typu Canadair CL-415 (tankowanie na rzece):** po zrzucie samolot zatacza krąg i schodzi nisko nad rzekę, aby nabrać wody (*scooping*).
-* [ ] **Fizyczny harwester / buldożer i wóz strażacki:** zamiast natychmiastowego pędzla jednostki fizycznie jadą wzdłuż wyznaczonej trasy, zwalniając na stromych stokach i mogąc zostać odciętymi przez ogień.
-* [ ] **Nowe przeszkody terenowe:** niepalne wychodnie skalne, piargi i mokradła tworzące naturalne strefy taktyczne.
+* [x] **Samolot typu Canadair CL-415 (tankowanie na rzece):** po zrzucie samolot zatacza krąg i schodzi nisko nad rzekę, aby nabrać wody (*scooping*).
+* [x] **Fizyczny harwester / buldożer i wóz strażacki:** zamiast natychmiastowego pędzla jednostki fizycznie jadą wzdłuż wyznaczonej trasy, zwalniając na stromych stokach i mogąc zostać odciętymi przez ogień.
+* [x] **Nowe przeszkody terenowe:** niepalne wychodnie skalne, piargi i mokradła tworzące naturalne strefy taktyczne.
 
 ### Faza 4 — Analiza po akcji i funkcje społecznościowe (GitHub Pages)
 * [ ] **After-Action Review (AAR):** wykres mocy cieplnej pożaru (MW) w czasie, tempa rozprzestrzeniania (ha/min) oraz przyspieszony **timelapse 2D z minimapy** na ekranie podsumowania misji.

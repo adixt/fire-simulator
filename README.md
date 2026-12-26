@@ -13,7 +13,13 @@ Trójwymiarowy symulator rozprzestrzeniania się pożarów lasu w przeglądarce.
 
 - Doba trwa 144 sekundy symulacji i zatrzymuje się podczas pauzy. Panel prognozy pokazuje porę dnia i bieżącą wilgotność. Suwaki wiatru i wilgotności ustawiają wartości bazowe. W nocy wiatr słabnie, a paliwo chłonie wilgoć. W południe paliwo wysycha szybciej i mocniej się pali.
 - Nad komórkami rozgrzanymi powyżej 600°C odparowuje większość wody z samolotu. Obłok pary pokazuje miejsce parowania, a panel prognozy podaje jego najwyższy udział w ostatniej serii zrzutów.
-- Po przejściu ognia użyj **Termo FLIR** i inspektora, żeby znaleźć żar w pniach. Zraszacz naziemny pomaga go dogasić. Silny wiatr może ponownie rozpalić wysuszone zgliszcza.
+- Po przejściu ognia użyj **Termo FLIR** i inspektora, żeby znaleźć żar w pniach. Wóz gaśniczy pomaga go dogasić. Silny wiatr może ponownie rozpalić wysuszone zgliszcza.
+
+## Jednostki i przejazd
+
+- **Canadair CL-415** po zrzucie zawraca, zniża się nad wybranym prostym odcinkiem rzeki i pobiera wodę. Po wzniesieniu czeka w powietrzu na kolejne płatne zlecenie. W panelu **Jednostki** widać, kiedy jest gotowy.
+- **Buldożer i wóz gaśniczy** wykonują pracę w trakcie przejazdu po narysowanej trasie. Pierwsze zlecenie ustawia pojazd na jej początku. Do następnych zadań dojeżdża z miejsca postoju. Koszt zależy od długości pracy. Gdy ogień zamknie przejazd, pojazd czeka na ochłodzenie trasy.
+- **Skały, piargi i mokradła** tworzą niepalne strefy widoczne na minimapie. Rzeka i skały blokują przejazd. Piarg spowalnia oba pojazdy, a przez mokradło może przejechać tylko buldożer. Na stromym terenie oba pojazdy zwalniają.
 
 ## Struktura plików
 

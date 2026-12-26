@@ -19,9 +19,9 @@ export function createState(msg) {
   const Tg = new Float32Array(NN);
   const Tu = new Float32Array(NN);
   const Tc = new Float32Array(NN);
-  const Tg2 = new Float32Array(NN);
-  const Tu2 = new Float32Array(NN);
-  const Tc2 = new Float32Array(NN);
+  const Tg2 = new Float32Array(NN).fill(T_AMB);
+  const Tu2 = new Float32Array(NN).fill(T_AMB);
+  const Tc2 = new Float32Array(NN).fill(T_AMB);
   const Fg = new Float32Array(NN);
   const Fu = new Float32Array(NN);
   const Fc = new Float32Array(NN);

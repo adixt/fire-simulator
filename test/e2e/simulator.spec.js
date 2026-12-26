@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { GRID_N } from '../../src/config.js';
+import { GRID_N, HALF_WORLD, WORLD_SIZE } from '../../src/config.js';
 import { MISSIONS } from '../../src/game/scenarios.js';
 import { worldToGrid } from '../../src/world/coordinates.js';
 
@@ -44,6 +44,21 @@ test('the Pages artifact runs the simulator, air drops and alerts from the proje
     await expect(audio).toHaveAttribute('aria-pressed', 'false');
   });
 
+  await test.step('dispatch a bulldozer on a drawn land route', async () => {
+    const map = page.locator('#minimap-canvas');
+    const { width, height } = await map.boundingBox();
+    await map.click({ position: { x: width * (HALF_WORLD - 85) / WORLD_SIZE, y: height * (HALF_WORLD + 70) / WORLD_SIZE } });
+    await page.locator('[data-tool="firebreak"]').click();
+    await page.mouse.move(380, 290);
+    await page.mouse.down();
+    await expect(toast).not.toContainText('przyjął trasę');
+    await page.mouse.move(402, 295, { steps: 4 });
+    await page.mouse.up();
+    await expect(toast).toContainText('Buldożer przyjął trasę');
+    await expect(page.locator('#unit-firebreak')).toHaveText('Gotowy');
+    await page.locator('#btn-reset').click();
+  });
+
   await test.step('fly a drawn water route and a quick retardant sortie', async () => {
     await page.locator('[data-tool="water"]').click();
     await page.mouse.move(350, 365);
@@ -52,10 +67,16 @@ test('the Pages artifact runs the simulator, air drops and alerts from the proje
     await page.mouse.move(470, 360, { steps: 3 });
     await page.mouse.up();
     await expect(toast).toContainText('kursie zrzutu wody');
+    await expect(page.locator('#unit-canadair')).toHaveText('Nalot');
 
     await page.locator('[data-tool="retardant"]').click();
     await page.mouse.click(405, 375);
     await expect(toast).toContainText('kursie zrzutu retardantu');
+    const speed = page.locator('#btn-speed');
+    await speed.click();
+    await speed.click();
+    await expect(page.locator('#unit-canadair')).toHaveText('Gotowy', { timeout: 25_000 });
+    await speed.click();
   });
 
   await test.step('switch campaigns and see a nearby strike trigger an alarm on the minimap', async () => {

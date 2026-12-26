@@ -23,7 +23,7 @@ export function createGroundFleet({ sampleGround, queueAction, onWork }) {
     const unit = units.get(tool) ?? { ...plan.path[0], tool, heading: 0 };
     Object.assign(unit, {
       status: plan.workStart ? 'moving' : 'working',
-      path: plan.path, workStart: plan.workStart, next: 0, delay: DEPLOY_DELAY,
+      path: plan.path, workStart: plan.workStart, next: plan.workStart ? 1 : 0, delay: DEPLOY_DELAY,
       sinceWork: 0, lastWorked: null, previous: null
     });
     units.set(tool, unit);

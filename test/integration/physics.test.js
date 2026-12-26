@@ -9,6 +9,7 @@ import { createSimulationTextures } from '../../src/render/simulation-textures.j
 import { T_AMB } from '../../src/simulation/temperature.js';
 import { createWorkerClient } from '../../src/simulation/worker-client.js';
 import { generateWorldData } from '../../src/world/generate.js';
+import { ROCK, SCREE, WETLAND } from '../../src/world/terrain-types.js';
 
 test('the client transfers worker snapshots to textures and missions and discards an old epoch on reset', async t => {
   const messages = new EventEmitter();
@@ -97,7 +98,8 @@ test('the client transfers worker snapshots to textures and missions and discard
   client.step(0.14, mission.buildingCells);
   client.queue({ action: 'lightning', gx, gz });
   const sandbox = mission.start('sandbox');
-  client.start(sandbox, generateWorldData(sandbox));
+  const sandboxWorld = generateWorldData(sandbox);
+  client.start(sandbox, sandboxWorld);
   assert.equal((await stale).epoch, 1);
   assert.equal((await restarted).epoch, 2);
   assert.equal(snapshots.length, 3);
@@ -105,4 +107,19 @@ test('the client transfers worker snapshots to textures and missions and discard
   assert.equal(clean.epoch, 2);
   assert.equal(textures.stateData[offset], 0);
   assert.equal(alarms.at(-1).newAlerts, 0);
+
+  for (const terrain of [ROCK, SCREE, WETLAND]) {
+    const index = sandboxWorld.terrainMask.indexOf(terrain);
+    assert.ok(index >= 0);
+    const gx = index % GRID_N;
+    const gz = Math.floor(index / GRID_N);
+    client.queue({ action: 'lightning', gx, gz, radius: 1 });
+    await run('snapshot', () => client.step(0.14, []));
+    await run('inspectResult', () => client.inspect(gx, gz));
+    const reading = inspected.at(-1);
+    assert.equal(reading.terrain, terrain);
+    assert.equal(reading.fg, 0);
+    assert.equal(reading.tg, T_AMB);
+    if (terrain === WETLAND) assert.equal(reading.mg, 1);
+  }
 });
