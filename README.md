@@ -17,11 +17,15 @@ Trójwymiarowy symulator rozprzestrzeniania się pożarów lasu w przeglądarce.
 
 ## Jednostki i przejazd
 
-- **Laboratorium (Sandbox) — rozbudowana flota:** dostępne są jednocześnie do **3 buldożery**, **4 wozy gaśnicze**, **2 Canadairy CL-415** i **2 tankowce Phos-Chek**. Kampanie na razie zachowują dotychczasowe limity pojedynczych jednostek.
-- **Lotnictwo:** oba typy samolotów mają w Laboratorium maksymalną długość zrzutu **85 m** (widoczną podczas rysowania strzałki) i zrzucają widoczną kurtynę wody lub czerwonego retardantu. Canadairy po zrzucie tankują na wybranym prostym odcinku rzeki, a tankowce Phos-Chek wracają na przeładowanie (18 s).
-- **Wóz gaśniczy (Laboratorium):** kliknięcie punktu wysyła wóz na **pozycję obronną**; wyposażony w **działko wodne o zasięgu 20 m**, automatycznie gasi najbliższy ogień lub żar widocznym łukiem wody. Ze zbiornika wody (100%) korzysta przy pracy i strzelaniu, a po wyczerpaniu sam jedzie zatankować nad rzekę i wraca do zadania.
+- **Flota zależna od scenariusza (Laboratorium i kampanie):** wszystkie scenariusze korzystają teraz z tych samych, ulepszonych mechanik gaszenia, różniąc się składem floty i liczbą mostów:
+  - **Laboratorium (Sandbox):** 3 buldożery, 4 wozy gaśnicze, 2 Canadairy CL-415, 2 tankowce Phos-Chek, 2 mosty.
+  - **Misja 1 („Bór”):** 2 buldożery, 3 wozy, 1 Canadair, 1 Phos-Chek, 1 most.
+  - **Misja 2 (Wąwóz):** 2 buldożery, 2 wozy, 1 Canadair, 2 Phos-Chek, zbiornik ppoż. przy tartaku.
+  - **Misja 3 (Sucha Burza):** 2 buldożery, 3 wozy, 2 Canadairy, 1 Phos-Chek, 2 mosty.
+- **Lotnictwo:** oba typy samolotów mają maksymalną długość zrzutu **85 m** (widoczną podczas rysowania strzałki) i zrzucają widoczną kurtynę wody lub czerwonego retardantu. Canadairy po zrzucie tankują na wybranym prostym odcinku rzeki, a tankowce Phos-Chek wracają na przeładowanie (18 s).
+- **Wóz gaśniczy:** kliknięcie punktu wysyła wóz na **pozycję obronną**; wyposażony w **działko wodne o zasięgu 20 m**, automatycznie gasi najbliższy ogień lub żar widocznym łukiem wody. Ze zbiornika wody (100%) korzysta przy pracy i strzelaniu, a po wyczerpaniu sam jedzie zatankować nad najbliższy bezpieczny brzeg rzeki lub przy ocalałym **zbiorniku ppoż.** i wraca do zadania.
 - **Buldożer i pasy mineralne:** wycina paliwo wszystkich 3 warstw do zera (wraz z usunięciem drzew z pasa) i pozostawia wyraźny pas ziemi mineralnej zatrzymujący ogień przyziemny.
-- **Mosty, A\* i panel Floty:** w Laboratorium dwa mosty łączą oba brzegi rzeki, dojazd automatycznie omija przeszkody i ogień (A\*), a podczas rysowania trasy nieprzejezdny odcinek podświetla się na czerwono. Kliknięcie jednostki w panelu **Jednostki** centruje kamerę, a przycisk `■`/`✕` przerywa zadanie lub odwołuje pojazd do bazy.
+- **Mosty, A\* i panel Floty:** mosty łączą oba brzegi rzeki, dojazd automatycznie omija przeszkody i ogień (A\*), a podczas rysowania trasy nieprzejezdny odcinek podświetla się na czerwono. Kliknięcie jednostki w panelu **Jednostki** centruje kamerę, a przycisk `■`/`✕` przerywa zadanie lub odwołuje pojazd do bazy.
 - **Skały, piargi i mokradła** tworzą niepalne strefy widoczne na minimapie. Rzeka (poza mostami) i skały blokują przejazd. Piarg spowalnia oba pojazdy, a przez mokradło może przejechać tylko buldożer. Na stromym terenie oba pojazdy zwalniają.
 
 ## Analiza po akcji, mapy DEM i linki do scenariuszy

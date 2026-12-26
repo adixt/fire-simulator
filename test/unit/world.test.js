@@ -53,23 +53,26 @@ for (const mission of Object.values(MISSIONS)) {
   });
 }
 
-test('sandbox generates two river bridges sampled as passable road without breaking mask separation', () => {
-  const world = generateWorldData(MISSIONS.sandbox);
-  assert.equal(world.bridges.length, 2);
-  let bridgeCells = 0;
+test('missions generate the configured river bridges sampled as passable road without breaking mask separation', () => {
+  const expected = { sandbox: 2, village: 1, canyon: 0, storm: 2 };
   const emptyTextures = {
     stateData: new Uint8Array(GRID_N * GRID_N * 4),
     crownData: new Uint8Array(GRID_N * GRID_N * 4)
   };
-  for (let i = 0; i < world.bridgeMask.length; i++) {
-    if (!world.bridgeMask[i]) continue;
-    bridgeCells++;
-    assert.equal(world.riverMask[i], 1);
-    assert.equal(world.roadMask[i], 0);
-    assert.equal(world.terrainMask[i], 0);
-    const { x, z } = gridToWorld(i % GRID_N, Math.floor(i / GRID_N));
-    assert.equal(sampleGround(world, emptyTextures, x, z).terrain, ROAD);
+  for (const [id, count] of Object.entries(expected)) {
+    const world = generateWorldData(MISSIONS[id]);
+    assert.equal(world.bridges.length, count, id);
+    let bridgeCells = 0;
+    for (let i = 0; i < world.bridgeMask.length; i++) {
+      if (!world.bridgeMask[i]) continue;
+      bridgeCells++;
+      assert.equal(world.riverMask[i], 1, id);
+      assert.equal(world.roadMask[i], 0, id);
+      assert.equal(world.terrainMask[i], 0, id);
+      const { x, z } = gridToWorld(i % GRID_N, Math.floor(i / GRID_N));
+      assert.equal(sampleGround(world, emptyTextures, x, z).terrain, ROAD, id);
+    }
+    if (count > 0) assert.ok(bridgeCells > 20, id);
+    else assert.equal(bridgeCells, 0, id);
   }
-  assert.ok(bridgeCells > 20);
-  assert.equal(generateWorldData(MISSIONS.village).bridges.length, 0);
 });

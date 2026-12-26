@@ -142,10 +142,20 @@ test('the Pages artifact runs the simulator, air drops and alerts from the proje
   });
 
   await test.step('switch campaigns and see a nearby strike trigger an alarm on the minimap', async () => {
+    const campaignHud = {
+      canyon: ['Gotowy', '2/2 gotowe', '2/2 wolne', '2/2 wolne'],
+      storm: ['2/2 gotowe', '1/1 gotowy', '2/2 wolne', '3/3 wolne'],
+      village: ['Gotowy', '1/1 gotowy', '2/2 wolne', '3/3 wolne']
+    };
     for (const [id, survivors] of [['canyon', '3/3'], ['storm', '2/2'], ['village', '6/6']]) {
       await page.getByRole('button', { name: 'MISJE', exact: true }).click();
       await page.locator(`[data-mission="${id}"] button`).click();
       await expect(page.locator('#stat-buildings')).toHaveText(survivors);
+      const [canadair, retardant, dozer, truck] = campaignHud[id];
+      await expect(page.locator('#unit-canadair')).toHaveText(canadair);
+      await expect(page.locator('#unit-retardant')).toHaveText(retardant);
+      await expect(page.locator('#unit-firebreak')).toHaveText(dozer);
+      await expect(page.locator('#unit-truck')).toHaveText(truck);
       if (id === 'storm') {
         await expect(page.locator('#day-phase')).toHaveText('Stały dzień');
         await expect(page.locator('#current-rh')).toHaveText('18%');

@@ -197,7 +197,7 @@ export function createHud() {
     if (hasRetardantLimit) {
       const { ready, total, minReloadSec, flying } = aircraftFleet.retardant;
       if (ready === total) {
-        setText('unit-retardant', `${ready}/${total} gotowe`);
+        setText('unit-retardant', total === 1 ? '1/1 gotowy' : `${ready}/${total} gotowe`);
       } else if (minReloadSec > 0) {
         setText('unit-retardant', `${ready}/${total} • ${Math.ceil(minReloadSec)}s`);
       } else {

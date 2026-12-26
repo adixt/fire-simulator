@@ -41,7 +41,12 @@ export const MISSIONS = {
     ],
     initialFires: [{ x: -88, z: -14, r: 9 }, { x: -82, z: 16, r: 8 }],
     storm: false,
-    canyon: false
+    canyon: false,
+    bridges: [56],
+    fleet: { firebreak: 2, truck: 3, water: 1, retardant: 1 },
+    maxDropLength: 85,
+    truckCannon: true,
+    truckWaterTank: true
   },
   canyon: {
     id: 'canyon',
@@ -62,7 +67,12 @@ export const MISSIONS = {
     ],
     initialFires: [{ x: -75, z: 20, r: 10 }],
     storm: false,
-    canyon: true
+    canyon: true,
+    bridges: [],
+    fleet: { firebreak: 2, truck: 2, water: 1, retardant: 2 },
+    maxDropLength: 85,
+    truckCannon: true,
+    truckWaterTank: true
   },
   storm: {
     id: 'storm',
@@ -81,6 +91,11 @@ export const MISSIONS = {
     buildings: [{ type: 'tower', x: 10, z: -12 }, { type: 'tank', x: 15, z: -4 }],
     initialFires: [{ x: -62, z: -54, r: 7 }],
     storm: true,
-    canyon: false
+    canyon: false,
+    bridges: [-56, 56],
+    fleet: { firebreak: 2, truck: 3, water: 2, retardant: 1 },
+    maxDropLength: 85,
+    truckCannon: true,
+    truckWaterTank: true
   }
 };

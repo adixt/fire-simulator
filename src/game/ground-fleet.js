@@ -1,6 +1,6 @@
 import { GRID_N } from '../config.js';
 import { worldToGrid } from '../world/coordinates.js';
-import { GROUND_TOOLS, WORK_SPACING, findGroundPath, groundSpeed, planGroundRoute, sampleRoute } from './ground-route.js';
+import { GROUND_TOOLS, WORK_SPACING, canCross, findGroundPath, groundSpeed, planGroundRoute, sampleRoute } from './ground-route.js';
 
 const DEPLOY_DELAY = 0.45;
 export const TRUCK_CANNON_RANGE = 20;
@@ -10,6 +10,51 @@ const CANNON_COOLDOWN = 0.55;
 const WORK_WATER_COST = 3.5;
 const REFILL_RATE = 34;
 const REFILL_PROXIMITY = 14;
+const TANK_STANDOFF = 6;
+
+export function findNearestWaterSource(wx, wz, riverBanks, buildings, sampleGround, maxHeat = 220) {
+  let best = null;
+  let shortest = Infinity;
+
+  if (riverBanks) {
+    for (const bank of riverBanks) {
+      const dist2 = (bank.x - wx) ** 2 + (bank.z - wz) ** 2;
+      if (dist2 >= shortest) continue;
+      if (sampleGround(bank.x, bank.z).heat >= maxHeat) continue;
+      shortest = dist2;
+      best = bank;
+    }
+  }
+
+  if (buildings) {
+    for (const building of buildings) {
+      if (building.type !== 'tank' || building.destroyed) continue;
+      const dx = wx - building.x;
+      const dz = wz - building.z;
+      const dist = Math.hypot(dx, dz);
+      const standX = dist > 0.1 ? building.x + (dx / dist) * TANK_STANDOFF : building.x + TANK_STANDOFF;
+      const standZ = dist > 0.1 ? building.z + (dz / dist) * TANK_STANDOFF : building.z;
+      const standSample = sampleGround(standX, standZ);
+      let candidate = null;
+      if (canCross('truck', standSample.terrain) && standSample.heat < maxHeat) {
+        candidate = { x: standX, z: standZ };
+      } else {
+        const centerSample = sampleGround(building.x, building.z);
+        if (canCross('truck', centerSample.terrain) && centerSample.heat < maxHeat) {
+          candidate = { x: building.x, z: building.z };
+        }
+      }
+      if (!candidate) continue;
+      const dist2 = (candidate.x - wx) ** 2 + (candidate.z - wz) ** 2;
+      if (dist2 < shortest) {
+        shortest = dist2;
+        best = candidate;
+      }
+    }
+  }
+
+  return best;
+}
 
 export function createGroundFleet({
   sampleGround, queueAction, onWork,
@@ -256,7 +301,7 @@ export function createGroundFleet({
       const nearWater = Boolean(bank && Math.hypot(bank.x - unit.x, bank.z - unit.z) <= REFILL_PROXIMITY);
       if (nearWater && unit.water < TRUCK_WATER_MAX) {
         unit.water = Math.min(TRUCK_WATER_MAX, unit.water + REFILL_RATE * dt);
-        if (unit.status === 'refilling' && (!unit.path || unit.next >= unit.path.length) && unit.water >= TRUCK_WATER_MAX) {
+        if (unit.status === 'refilling' && unit.water >= TRUCK_WATER_MAX) {
           finishRefill(unit);
           return;
         }

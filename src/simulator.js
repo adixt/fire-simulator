@@ -2,7 +2,7 @@ import { AudioEngine } from './audio/engine.js';
 import { GRID_N } from './config.js';
 import { createAarRecorder } from './game/aar-recorder.js';
 import { sampleDayCycle, sampleStaticDay } from './game/day-cycle.js';
-import { createGroundFleet } from './game/ground-fleet.js';
+import { createGroundFleet, findNearestWaterSource } from './game/ground-fleet.js';
 import { canCross, validateWorkPath } from './game/ground-route.js';
 import { createMission } from './game/mission.js';
 import { MISSIONS } from './game/scenarios.js';
@@ -121,16 +121,7 @@ export function startSimulator(canvas, minimapCanvas) {
   }
 
   function findWaterPoint(wx, wz) {
-    let best = null;
-    let shortest = Infinity;
-    for (const bank of riverBanks) {
-      const dist2 = (bank.x - wx) ** 2 + (bank.z - wz) ** 2;
-      if (dist2 >= shortest) continue;
-      if (sampleTerrain(bank.x, bank.z).heat >= 220) continue;
-      shortest = dist2;
-      best = bank;
-    }
-    return best;
+    return findNearestWaterSource(wx, wz, riverBanks, mission.buildings, sampleTerrain);
   }
 
   const groundFleet = createGroundFleet({
