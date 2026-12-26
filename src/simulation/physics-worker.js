@@ -2,6 +2,7 @@ import { applyAction } from './actions.js';
 import { measureBuildingHeat } from './building-heat.js';
 import { stepFire } from './fire.js';
 import { stepFluid } from './fluid.js';
+import { stepFuelWeather } from './fuel-weather.js';
 import { encodeSnapshot } from './snapshot.js';
 import { createState, inspectCell, updateEnvironment } from './state.js';
 
@@ -35,15 +36,20 @@ self.onmessage = (event) => {
   }
 };
 
-function updateSimulation({ dt, actions, buildingCells, stateBuf, crownBuf, windBuf, tileBuf }) {
-  for (const action of actions) applyAction(state, action);
-
+function updateSimulation({ dt, actions, buildingCells, environment, stateBuf, crownBuf, windBuf, tileBuf }) {
   const start = performance.now();
+  if (environment) updateEnvironment(state, environment);
+  const steamEvents = [];
+  for (const action of actions) {
+    const steam = applyAction(state, action);
+    if (steam) steamEvents.push(steam);
+  }
+  stepFuelWeather(state, dt);
   stepFluid(state, dt);
   const fire = stepFire(state, dt);
   const buffers = { stateBuf, crownBuf, windBuf, tileBuf };
   const burned = encodeSnapshot(state, buffers);
-  const stats = { ...fire, ...burned, physicsMs: performance.now() - start };
+  const stats = { ...fire, ...burned, steamEvents, physicsMs: performance.now() - start };
   const buildingHeat = measureBuildingHeat(state, buildingCells);
 
   self.postMessage(

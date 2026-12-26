@@ -1,4 +1,5 @@
 import { AudioEngine } from './audio/engine.js';
+import { sampleDayCycle } from './game/day-cycle.js';
 import { createMission } from './game/mission.js';
 import { createLightning, createStorm } from './game/storm.js';
 import { createTools } from './game/tools.js';
@@ -30,13 +31,13 @@ export function startSimulator(canvas, minimapCanvas) {
   let paused = false;
   let timeScale = 1;
   let previousTime;
+  let baseWeather;
+  let day;
 
   const mission = createMission();
   const hud = createHud();
   const audio = new AudioEngine();
   const playTone = audio.playTone.bind(audio);
-  const viewport = createViewport(canvas);
-  const quality = createQualityController(viewport.setQuality);
   const worker = createWorkerClient({
     onSnapshot,
     onInspect: hud.showInspection,
@@ -44,6 +45,8 @@ export function startSimulator(canvas, minimapCanvas) {
   });
   const textures = createSimulationTextures(worker.initialBuffers);
   const { uniforms } = textures;
+  const viewport = createViewport(canvas, uniforms);
+  const quality = createQualityController(viewport.setQuality);
   const { scene, camera } = viewport;
   const sampleHeight = (x, z) => sampleHeightWorld(world, x, z);
   const terrain = createTerrain(scene, uniforms);
@@ -55,7 +58,7 @@ export function startSimulator(canvas, minimapCanvas) {
   const particles = createParticles(scene, worker.queue);
   const windArrows = createWindArrows(scene);
   const aircraft = createAircraft(scene, {
-    queueAction: worker.queue, spawnSmoke: particles.spawnSmoke, sampleHeightWorld: sampleHeight, playTone
+    queueAction: worker.queue, sampleHeightWorld: sampleHeight, playTone
   });
   const minimap = createMinimap(minimapCanvas, {
     onNavigate: (x, z) => viewport.moveTarget(x, sampleHeight(x, z), z)
@@ -72,7 +75,8 @@ export function startSimulator(canvas, minimapCanvas) {
     },
     onWindChange(direction) {
       hud.showWindShift(direction);
-      updateWeather();
+      baseWeather = hud.readWeather();
+      hud.showWeather(baseWeather);
     }
   });
   const { keysHeld, cancelGesture } = bindMapInput(canvas, {
@@ -112,6 +116,14 @@ export function startSimulator(canvas, minimapCanvas) {
     textures.upload(snapshot);
     for (const event of snapshot.stats.spottingEvents) particles.spawnSpottingEmber(event, sampleHeight);
     for (const event of snapshot.stats.fallingEvents) forest.triggerTreeFall(event);
+    if (snapshot.stats.steamEvents.length) {
+      let mostEvaporated = 0;
+      for (const event of snapshot.stats.steamEvents) {
+        particles.spawnAirDropSteam(event, sampleHeight);
+        mostEvaporated = Math.max(mostEvaporated, event.fraction);
+      }
+      hud.showDropReport(mostEvaporated);
+    }
     const { destroyedIndices, newAlerts } = mission.recordSnapshot(snapshot);
     for (const index of destroyedIndices) buildings.markDestroyed(index);
     if (destroyedIndices.length) {
@@ -135,6 +147,7 @@ export function startSimulator(canvas, minimapCanvas) {
     view = mode;
     uniforms.uViewMode.value = VIEW_MODES[mode];
     viewport.setThermalView(mode === 'flir');
+    viewport.setDaylight(day, mission.stats.totalPowerMW);
     windArrows.setVisible(mode === 'wind');
     particles.setSmokeVisible(mode !== 'flir');
     hud.selectView(mode);
@@ -151,9 +164,11 @@ export function startSimulator(canvas, minimapCanvas) {
   }
 
   function updateWeather() {
-    const weather = hud.readWeather();
-    hud.showWeather(weather);
-    worker.setEnvironment(weather);
+    baseWeather = hud.readWeather();
+    hud.showWeather(baseWeather);
+    day = sampleDayCycle(mission.elapsed, baseWeather, mission.scenario.startHour);
+    hud.showDayCycle(day);
+    worker.setEnvironment(day.weather);
   }
 
   function chooseMission(id) {
@@ -178,8 +193,12 @@ export function startSimulator(canvas, minimapCanvas) {
     drawMinimap();
 
     hud.showMission(scenario);
+    baseWeather = hud.readWeather();
+    day = sampleDayCycle(0, baseWeather, scenario.startHour);
+    hud.showDayCycle(day);
     hud.showTelemetry(mission, quality);
-    worker.start(scenario, world);
+    worker.start(scenario, world, day.weather);
+    viewport.setDaylight(day, mission.stats.totalPowerMW);
     viewport.centerCamera();
     hud.showToast(`Scenariusz uruchomiony: ${scenario.title}`);
   }
@@ -194,18 +213,18 @@ export function startSimulator(canvas, minimapCanvas) {
 
     if (!paused) {
       const simDt = rawDt * timeScale;
-      worker.step(Math.min(0.14, simDt * 1.35), mission.buildingCells);
       mission.advance(simDt, rawDt);
+      if (mission.scenario.storm && !mission.finished) storm.tick(simDt, baseWeather.windDir);
+      day = sampleDayCycle(mission.elapsed, baseWeather, mission.scenario.startHour);
+      worker.step(Math.min(0.14, simDt * 1.35), mission.buildingCells, day.weather);
       uniforms.uTime.value += rawDt;
       particles.update(simDt, flames.mesh, textures.windData, sampleHeight);
       forest.update(simDt);
       windArrows.update(textures.windData, sampleHeight);
       aircraft.update(rawDt);
 
-      const weather = hud.readWeather();
-      audio.update(mission.stats.totalPowerMW, weather.windSpeed, rawDt);
-      viewport.setHaze(mission.stats.totalPowerMW);
-      if (mission.scenario.storm && !mission.finished) storm.tick(simDt, weather.windDir);
+      audio.update(mission.stats.totalPowerMW, day.weather.windSpeed, rawDt);
+      viewport.setDaylight(day, mission.stats.totalPowerMW);
       const result = mission.evaluate();
       if (result) {
         setPaused(true);
@@ -213,7 +232,10 @@ export function startSimulator(canvas, minimapCanvas) {
       }
     }
 
-    if (quality.tick(rawDt)) hud.showTelemetry(mission, quality);
+    if (quality.tick(rawDt)) {
+      hud.showDayCycle(day);
+      hud.showTelemetry(mission, quality);
+    }
     viewport.render();
   }
 

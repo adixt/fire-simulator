@@ -1,5 +1,7 @@
 import { TILES_N } from '../config.js';
 import { FLIR_MAX, FLIR_STOPS, flirPosition } from '../render/flir-palette.js';
+import { VISIBLE_EMBER_HEAT } from '../simulation/hotspots.js';
+import { T_AMB } from '../simulation/temperature.js';
 
 const byId = id => document.getElementById(id);
 const setText = (id, value) => { byId(id).textContent = value; };
@@ -34,6 +36,7 @@ export function createHud() {
   const humidity = byId('sl-rh');
   const menu = byId('menu-modal');
   const summary = byId('summary-modal');
+  const dropReport = byId('drop-report');
   setupFlirLegend();
 
   function showToast(message) {
@@ -48,12 +51,23 @@ export function createHud() {
   }
 
   function showWeather({ windSpeed, windDir, rh }) {
-    const directions = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
     setText('val-wind-speed', `${windSpeed} km/h`);
     setText('val-wind-dir', `${windDir}°`);
     setText('val-rh', `${rh}%`);
-    setText('stat-wind', `${windSpeed} km/h → ${directions[Math.round(windDir / 45) % 8]}`);
+  }
+
+  function showDayCycle({ time, phase, weather: { windSpeed, windDir, rh } }) {
+    const directions = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+    setText('day-clock', time);
+    setText('day-phase', phase);
+    setText('current-rh', `${Math.round(rh)}%`);
+    setText('stat-wind', `${Math.round(windSpeed)} km/h → ${directions[Math.round(windDir / 45) % 8]}`);
     byId('wind-compass').style.transform = `rotate(${windDir}deg)`;
+  }
+
+  function showDropReport(evaporated) {
+    dropReport.textContent = `Zrzut wody • odparowało do ${Math.round(evaporated * 100)}%`;
+    dropReport.classList.remove('hidden');
   }
 
   function showWindShift(direction) {
@@ -70,6 +84,9 @@ export function createHud() {
     setText('mission-badge', scenario.badge);
     setText('mission-title', scenario.title);
     setText('mission-desc', scenario.desc);
+    setText('forecast-event', 'Stabilnie');
+    setText('forecast-text', 'Brak gwałtownych zmian wiatru.');
+    dropReport.classList.add('hidden');
     byId('mission-progress-wrap').classList.toggle('hidden', scenario.duration === 0);
     menu.classList.add('hidden');
     summary.classList.add('hidden');
@@ -94,6 +111,7 @@ export function createHud() {
     setText('stat-worker', `${stats.physicsMs.toFixed(1)} ms`);
     setText('stat-tiles', `${stats.activeTiles} / ${TILES_N * TILES_N}`);
     setText('stat-fps', `${quality.fps} • ${quality.effective.toUpperCase()}`);
+    setText('stat-hotspots', String(stats.hotspots ?? 0));
     setText('mission-budget', budget === Infinity ? '∞ pkt' : `${Math.floor(budget)} pkt`);
 
     if (scenario.duration) {
@@ -109,6 +127,7 @@ export function createHud() {
     setText('insp-tg', `${cell.tg.toFixed(0)}°C`);
     setText('insp-tu', `${cell.tu.toFixed(0)}°C`);
     setText('insp-tc', `${cell.tc.toFixed(0)}°C`);
+    setText('insp-embers', cell.emberHeat >= VISIBLE_EMBER_HEAT ? `${Math.round(T_AMB + cell.emberHeat)}°C` : '—');
     setText('insp-m', `${(cell.mg * 100).toFixed(0)}%`);
     setText('insp-f', `${(cell.fg * 100).toFixed(0)}% / ${(cell.fc * 100).toFixed(0)}%`);
     setText('insp-w', `${(Math.hypot(cell.vx, cell.vz) * 3.6).toFixed(0)} km/h ↑${cell.wz.toFixed(1)}`);
@@ -147,7 +166,8 @@ export function createHud() {
   }
 
   return {
-    bind, showToast, readWeather, showWeather, showMission, showSummary, showTelemetry, showInspection, showWindShift,
+    bind, showToast, readWeather, showWeather, showDayCycle, showDropReport,
+    showMission, showSummary, showTelemetry, showInspection, showWindShift,
     setPaused: paused => setText('btn-pause', paused ? '▶' : '⏸'),
     selectTool: tool => document.querySelectorAll('.tool-btn').forEach(button => button.classList.toggle('active', button.dataset.tool === tool)),
     selectView(view) {

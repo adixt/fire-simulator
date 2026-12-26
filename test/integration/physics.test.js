@@ -79,10 +79,18 @@ test('the client transfers worker snapshots to textures and missions and discard
   assert.deepEqual(alarms[0], { destroyedIndices: [], newAlerts: 1 });
   assert.equal(mission.buildings[0].hp, 100);
 
+  client.queue({ action: 'water', source: 'aircraft', gx, gz, radius: 1, strength: 1 });
+  const drop = await run('snapshot', () => client.step(0.14, mission.buildingCells));
+  assert.equal(drop.stats.steamEvents.length, 1);
+  assert.ok(drop.stats.steamEvents[0].fraction > 0.6);
+  const afterDrop = textures.stateData[offset];
+  assert.ok(afterDrop > hot / 2);
+
   client.queue({ action: 'water', gx, gz, radius: 2, strength: 1 });
-  await run('snapshot', () => client.step(0.14, mission.buildingCells));
-  assert.ok(textures.stateData[offset] < hot);
-  assert.equal(client.initialBuffers.stateBuf.byteLength, 0);
+  const mop = await run('snapshot', () => client.step(0.14, mission.buildingCells));
+  assert.deepEqual(mop.stats.steamEvents, []);
+  assert.ok(textures.stateData[offset] < afterDrop / 2);
+  assert.equal(drop.stateBuf.byteLength, 4 * GRID_N * GRID_N);
 
   const stale = receive('snapshot');
   const restarted = receive('ready');
@@ -92,7 +100,7 @@ test('the client transfers worker snapshots to textures and missions and discard
   client.start(sandbox, generateWorldData(sandbox));
   assert.equal((await stale).epoch, 1);
   assert.equal((await restarted).epoch, 2);
-  assert.equal(snapshots.length, 2);
+  assert.equal(snapshots.length, 3);
   const clean = await run('snapshot', () => client.step(0.14, mission.buildingCells));
   assert.equal(clean.epoch, 2);
   assert.equal(textures.stateData[offset], 0);

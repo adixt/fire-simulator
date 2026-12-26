@@ -126,6 +126,8 @@ export function createForest(scene, sharedUniforms, queueAction) {
         uniform sampler2D uWindTex;
         uniform int uViewMode;
         uniform vec3 uSunDir;
+        uniform vec3 uSunLight;
+        uniform vec3 uAmbientLight;
         uniform float uIsCrown;
 
         varying float vSpecies;
@@ -147,7 +149,7 @@ export function createForest(scene, sharedUniforms, queueAction) {
           if (uIsCrown > 0.5 && fuelC < 0.06) discard;
 
           if (uViewMode == 1) {
-            float thermal = uIsCrown > 0.5 ? decodeTemperature(0.0, cr.r) : decodeTemperature(st.r, 0.0);
+            float thermal = uIsCrown > 0.5 ? decodeTemperature(0.0, cr.r, 0.0) : decodeTemperature(st.r, 0.0, cr.b);
             gl_FragColor = vec4(flirIronbow(thermal), 1.0);
             return;
           }
@@ -165,8 +167,8 @@ export function createForest(scene, sharedUniforms, queueAction) {
           baseCol = mix(baseCol, vec3(0.75, 0.16, 0.12), st.a * 0.7);
           baseCol = mix(baseCol, vec3(0.04, 0.04, 0.045), smoothstep(0.12, 0.72, charred));
 
-          float ndl = max(0.28, dot(normalize(vNormal), uSunDir));
-          vec3 col = baseCol * ndl * 1.15;
+          float ndl = max(0.0, dot(normalize(vNormal), uSunDir));
+          vec3 col = baseCol * (uAmbientLight + uSunLight * ndl);
 
           float crack = smoothstep(0.25, 0.9, sin(vLocalY * 7.5 + vUV.x * 180.0) * 0.5 + 0.5);
           float windFan = 0.75 + length(wn.rg * 2.0 - 1.0) * 0.9;

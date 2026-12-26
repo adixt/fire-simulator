@@ -1,5 +1,6 @@
 import { Color } from 'three';
 import { T_AMB, SURFACE_TEMPERATURE_SPAN, CROWN_TEMPERATURE_SPAN } from '../simulation/temperature.js';
+import { HOTSPOT_TEMPERATURE_SPAN } from '../simulation/hotspots.js';
 
 export const FLIR_MIN = T_AMB;
 export const FLIR_MAX = 1000;
@@ -25,8 +26,9 @@ const colorRanges = FLIR_STOPS.slice(1).map(({ temperature }, index) => {
 });
 
 export const FLIR_GLSL = `
-float decodeTemperature(float surface, float canopy) {
-  return ${T_AMB}.0 + max(surface * ${SURFACE_TEMPERATURE_SPAN}.0, canopy * ${CROWN_TEMPERATURE_SPAN}.0);
+float decodeTemperature(float surface, float canopy, float embers) {
+  float exposed = max(surface * ${SURFACE_TEMPERATURE_SPAN}.0, canopy * ${CROWN_TEMPERATURE_SPAN}.0);
+  return ${T_AMB}.0 + max(exposed, embers * ${HOTSPOT_TEMPERATURE_SPAN}.0);
 }
 
 vec3 flirIronbow(float temperature) {

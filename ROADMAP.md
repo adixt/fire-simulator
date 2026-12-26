@@ -44,12 +44,12 @@ Podczas refaktoryzacji pod Web Workera część detali z wersji jednoplikowej Et
 * [x] **Legenda kolorystyczna** dla trybu FLIR i suwak głośności Master w panelu audio.
 
 ### Faza 2 — Realizm fizyczny i cykl dobowy
-* [ ] **Przyspieszony cykl dobowy (dzień/noc):**
+* [x] **Przyspieszony cykl dobowy (dzień/noc):**
   * Dynamiczny ruch słońca i zmiana oświetlenia sceny (świt, południe, zmierzch, noc z poświatą pożaru).
   * Nocny wzrost wilgotności względnej powietrza (RH), spadek siły wiatru i chłonięcie wilgoci przez ściółkę (*okno kontrataku*).
   * Południowy *burn period* — przesuszenie paliwa i wzrost intensywności pożaru.
-* [ ] **Parowanie wody nad rdzeniem pożaru:** zrzut wody prosto w strefę powyżej $600^\circ\text{C}$ traci większość masy w locie (wielki kłąb białej pary, słabe chłodzenie ziemi) — wymusza prawdziwą taktykę gaszenia flanek i przedpola.
-* [ ] **Dogaszanie zgliszczy (*Hotspots / Mop-up*):** spalone pnie mogą długo utrzymywać ukryty żar widoczny głównie w kamerze FLIR; nawrót wiatru potrafi je ponownie rozdmuchać.
+* [x] **Parowanie wody nad rdzeniem pożaru:** zrzut wody prosto w strefę powyżej $600^\circ\text{C}$ traci większość masy w locie (wielki kłąb białej pary, słabe chłodzenie ziemi) — wymusza prawdziwą taktykę gaszenia flanek i przedpola.
+* [x] **Dogaszanie zgliszczy (*Hotspots / Mop-up*):** spalone pnie mogą długo utrzymywać ukryty żar widoczny głównie w kamerze FLIR; nawrót wiatru potrafi je ponownie rozdmuchać.
 
 ### Faza 3 — Fizyczne jednostki taktyczne (Gameplay)
 * [ ] **Samolot typu Canadair CL-415 (tankowanie na rzece):** po zrzucie samolot zatacza krąg i schodzi nisko nad rzekę, aby nabrać wody (*scooping*).

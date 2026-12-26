@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Scene } from 'three';
+import { Color, FogExp2, Scene, Vector3 } from 'three';
 import { createDropRoute } from '../../src/game/air-drop.js';
+import { sampleDayCycle } from '../../src/game/day-cycle.js';
 import { createAircraft } from '../../src/render/aircraft.js';
 import { createBuildingModels } from '../../src/render/building-models.js';
+import { createDaylight } from '../../src/render/daylight.js';
 import { FLIR_MAX, FLIR_MIN, FLIR_STOPS, flirPosition } from '../../src/render/flir-palette.js';
 import { createLightningEffect } from '../../src/render/lightning.js';
 import { createQualityController } from '../../src/render/quality.js';
@@ -16,7 +18,7 @@ test('a flight places both ends of a drop even when rendering skips intervening 
   const actions = [];
   const plane = createAircraft(scene, {
     queueAction: action => actions.push(action),
-    spawnSmoke: noop, sampleHeightWorld: () => 10, playTone: noop
+    sampleHeightWorld: () => 10, playTone: noop
   });
   const route = createDropRoute({ x: -72, z: 90 }, { x: 42, z: -16 });
   plane.spawnAircraftDrop(route, 'retardant');
@@ -24,8 +26,8 @@ test('a flight places both ends of a drop even when rendering skips intervening 
   assert.equal(actions.length, 0);
   plane.update(10);
   assert.equal(actions.length, route.intervals + 1);
-  assert.deepEqual(actions[0], { action: 'retardant', ...worldToGrid(route.start.x, route.start.z), radius: 9, strength: 1 });
-  assert.deepEqual(actions.at(-1), { action: 'retardant', ...worldToGrid(route.end.x, route.end.z), radius: 9, strength: 1 });
+  assert.deepEqual(actions[0], { action: 'retardant', source: 'aircraft', ...worldToGrid(route.start.x, route.start.z), radius: 9, strength: 1 });
+  assert.deepEqual(actions.at(-1), { action: 'retardant', source: 'aircraft', ...worldToGrid(route.end.x, route.end.z), radius: 9, strength: 1 });
   assert.equal(scene.children.length, 0);
 });
 
@@ -67,4 +69,34 @@ test('automatic quality lowers rendering cost and respects manual overrides', ()
   for (let frame = 0; frame < 10; frame++) quality.tick(0.05);
   assert.equal(quality.effective, 'ultra');
   assert.deepEqual(applied, ['low', 'medium', 'ultra']);
+});
+
+test('daylight updates sun position, shader illumination and a warm night glow', () => {
+  const scene = new Scene();
+  scene.background = new Color();
+  scene.fog = new FogExp2();
+  const uniforms = {
+    uSunDir: { value: new Vector3() },
+    uSunLight: { value: new Color() },
+    uAmbientLight: { value: new Color() }
+  };
+  const light = createDaylight(scene, uniforms);
+  const sun = scene.children.find(object => object.isDirectionalLight);
+  const disk = scene.children.find(object => object.isMesh);
+  const base = { windSpeed: 20, windDir: 90, rh: 28 };
+  light(sampleDayCycle(0, base, 8), 0);
+  const morningPosition = sun.position.clone();
+  light(sampleDayCycle(0, base, 12), 0);
+  assert.ok(sun.position.y > morningPosition.y);
+  assert.ok(uniforms.uSunLight.value.r > 0.5);
+  assert.equal(disk.visible, true);
+  light(sampleDayCycle(0, base, 12), 0, true);
+  assert.equal(disk.visible, false);
+  const night = sampleDayCycle(0, base, 0);
+  light(night, 0);
+  assert.equal(sun.intensity, 0);
+  const dark = scene.background.r;
+  light(night, 140);
+  assert.ok(scene.background.r > dark);
+  assert.ok(scene.background.equals(scene.fog.color));
 });

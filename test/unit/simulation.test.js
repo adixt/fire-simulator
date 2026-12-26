@@ -1,9 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { sampleDayCycle } from '../../src/game/day-cycle.js';
 import { applyAction } from '../../src/simulation/actions.js';
 import { measureBuildingHeat } from '../../src/simulation/building-heat.js';
+import { stepFire } from '../../src/simulation/fire.js';
+import { stepFuelWeather } from '../../src/simulation/fuel-weather.js';
+import { VISIBLE_EMBER_HEAT } from '../../src/simulation/hotspots.js';
+import { wakeCellHalo } from '../../src/simulation/physics-utils.js';
 import { encodeSnapshot } from '../../src/simulation/snapshot.js';
-import { createState, inspectCell } from '../../src/simulation/state.js';
+import { createState, inspectCell, updateEnvironment } from '../../src/simulation/state.js';
 import { T_AMB } from '../../src/simulation/temperature.js';
 
 const N = 32;
@@ -74,4 +79,101 @@ test('heat near a building can trigger a warning while its centre is cool', () =
   const { buildingTemps, nearbyTemps } = measureBuildingHeat(state, [INDEX]);
   assert.deepEqual([...buildingTemps], [T_AMB]);
   assert.deepEqual([...nearbyTemps], [450]);
+});
+
+test('night moisture and noon drying reach cold fuel without waking sleeping tiles', () => {
+  const night = flatState();
+  const noon = flatState();
+  const wetBefore = night.Mg[INDEX];
+  const base = { rh: 30, windSpeed: 18, windDir: 90 };
+  updateEnvironment(night, sampleDayCycle(0, base, 0).weather);
+  updateEnvironment(noon, sampleDayCycle(0, base, 12).weather);
+  for (let i = 0; i < 16; i++) {
+    stepFuelWeather(night, 0.125);
+    stepFuelWeather(noon, 0.125);
+  }
+  assert.ok(night.Mg[INDEX] > wetBefore);
+  assert.ok(noon.Mg[INDEX] < wetBefore);
+  assert.ok(night.Mg[0] > noon.Mg[0]);
+  assert.equal(night.Mg[INDEX + 1], 1);
+  assert.ok(night.tileActive.every(value => value === 0));
+});
+
+test('the noon burn period increases combustion for the same fuel and wind', () => {
+  const ordinary = flatState();
+  const noon = flatState();
+  updateEnvironment(noon, { burnPeriod: 1 });
+  for (const state of [ordinary, noon]) {
+    applyAction(state, { action: 'ignite', ...CENTRE });
+  }
+  const ordinaryPower = stepFire(ordinary, 0.1).totalPowerMW;
+  assert.ok(ordinaryPower > 0);
+  assert.ok(stepFire(noon, 0.1).totalPowerMW > ordinaryPower);
+});
+
+test('aircraft water mostly evaporates in hot cells but reaches cold flanks and ground hoses stay effective', () => {
+  const core = flatState();
+  const flank = flatState();
+  const hose = flatState();
+  for (const state of [core, hose]) {
+    state.Tg.fill(850);
+    state.emberHeat[INDEX] = 300;
+  }
+  const airAction = { action: 'water', source: 'aircraft', ...CENTRE };
+  const vapor = applyAction(core, airAction);
+  const spray = applyAction(flank, airAction);
+  applyAction(hose, { action: 'water', ...CENTRE });
+  assert.ok(vapor.fraction > 0.7);
+  assert.ok(Math.abs(vapor.gx - CENTRE.gx) < 1);
+  assert.equal(spray.fraction, 0);
+  assert.ok(flank.Mg[INDEX] > core.Mg[INDEX]);
+  assert.ok(hose.Tg[INDEX] < core.Tg[INDEX] / 2);
+  assert.ok(core.emberHeat[INDEX] > 0);
+  assert.equal(hose.emberHeat[INDEX], 0);
+});
+
+test('burned trunks retain hidden heat, rekindle on wind return and can be mopped up with water', () => {
+  const exposed = flatState();
+  exposed.Tu[INDEX] = 750;
+  exposed.Mu[INDEX] = 0;
+  wakeCellHalo(exposed, CENTRE.gx, CENTRE.gz, 0);
+  for (let i = 0; i < 42; i++) stepFire(exposed, 0.05);
+  assert.ok(exposed.emberHeat[INDEX] >= VISIBLE_EMBER_HEAT);
+
+  const mopped = flatState();
+  mopped.emberHeat[INDEX] = exposed.emberHeat[INDEX];
+  for (const state of [exposed, mopped]) {
+    state.windSpeed = 8;
+    state.Tg.fill(T_AMB);
+    state.Tu.fill(T_AMB);
+    state.Tc.fill(T_AMB);
+    state.Mg[INDEX] = 0.12;
+    wakeCellHalo(state, CENTRE.gx, CENTRE.gz, 0);
+  }
+  applyAction(mopped, { action: 'water', strength: 0.85, ...CENTRE });
+  for (let i = 0; i < 24; i++) {
+    assert.equal(stepFire(exposed, 0.125).rekindled, 0);
+    stepFire(mopped, 0.125);
+  }
+
+  const buffers = {
+    stateBuf: new ArrayBuffer(CELLS * 4), crownBuf: new ArrayBuffer(CELLS * 4),
+    windBuf: new ArrayBuffer(8 * 8 * 4), tileBuf: new ArrayBuffer(4 * 4)
+  };
+  const stats = encodeSnapshot(exposed, buffers);
+  const offset = INDEX * 4;
+  assert.ok(stats.hotspots > 0);
+  assert.equal(new Uint8Array(buffers.stateBuf)[offset], 0);
+  const crown = new Uint8Array(buffers.crownBuf);
+  assert.equal(crown[offset], 0);
+  assert.ok(crown[offset + 2] > 0);
+
+  for (const state of [exposed, mopped]) {
+    updateEnvironment(state, { windSpeed: 35 });
+    state.vx.fill(10);
+  }
+  assert.ok(stepFire(exposed, 0.125).rekindled > 0);
+  assert.ok(exposed.Tg[INDEX] >= 350);
+  assert.equal(stepFire(mopped, 0.125).rekindled, 0);
+  assert.equal(mopped.emberHeat[INDEX], 0);
 });

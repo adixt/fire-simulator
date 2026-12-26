@@ -1,16 +1,21 @@
 import { T_AMB, clamp, wakeTile } from './physics-utils.js';
+import { advanceHotspot, canRekindle } from './hotspots.js';
 
 export function stepFire(state, dt) {
-  const { N, FN, TILE, TN, relHumidity, tileActive, tileNext, riverMask, vx, vz, wz, rand,
+  const { N, FN, TILE, TN, windSpeed, burnPeriod, tileActive, tileNext, riverMask, vx, vz, wz, rand,
     Tg, Tu, Tc, Tg2, Tu2, Tc2, slopeX, slopeZ, retardant, speciesMap, o2Map,
-    Mg, Mu, Mc, Fg, Fu, Fc, charMap, trunkHP } = state;
+    Mg, Mu, Mc, Fg, Fu, Fc, charMap, trunkHP, emberHeat } = state;
 
   tileNext.fill(0);
   const fScale = FN / N;
-  const ambMoist = clamp(relHumidity / 100, 0.08, 0.85);
+  const burnMultiplier = 1 + burnPeriod * 0.28;
+  const nOffsets = [-1, 1, -N, N];
+  const ndx = [-1, 1, 0, 0];
+  const ndz = [0, 0, -1, 1];
 
   let activeTiles = 0;
   let totalPowerMW = 0;
+  let rekindled = 0;
 
   const spottingEvents = [];
   const fallingEvents = [];
@@ -49,10 +54,6 @@ export function stepFire(state, dt) {
           const sx = slopeX[i], sz = slopeZ[i];
 
           let heatInG = 0, heatInU = 0, heatInC = 0;
-          const nOffsets = [-1, 1, -N, N];
-          const ndx = [-1, 1, 0, 0];
-          const ndz = [0, 0, -1, 1];
-
           for (let k = 0; k < 4; k++) {
             const ni = i + nOffsets[k];
             const dirX = -ndx[k], dirZ = -ndz[k];
@@ -99,7 +100,7 @@ export function stepFire(state, dt) {
           }
           if (tg > 250 && Fg[i] > 0.005 && Mg[i] < 0.18) {
             const rate = clamp((tg - 240) / 520, 0.08, 1.5) * Fg[i] * o2 * retBlock * resinBoost;
-            const burn = Math.min(Fg[i], rate * 0.24 * dt);
+            const burn = Math.min(Fg[i], rate * 0.24 * burnMultiplier * dt);
             Fg[i] -= burn;
             qCombG = burn * 3200;
             tg += qCombG;
@@ -111,6 +112,7 @@ export function stepFire(state, dt) {
 
           // --- WARSTWA 1: PODSZYT / PNIE ---
           let qCombU = 0;
+          let trunkBurn = 0;
           tu += heatInU * dt * 0.68;
           if (tu > 92 && Mu[i] > 0) {
             const evap = Math.min(Mu[i], (tu - 92) * 0.0034 * dt);
@@ -120,7 +122,8 @@ export function stepFire(state, dt) {
           if (tu > 290 && Fu[i] > 0.005 && Mu[i] < 0.16) {
             const flaming = tu > 360 ? 1.0 : 0.35;
             const rate = clamp((tu - 270) / 560, 0.06, 1.4) * Fu[i] * o2 * retBlock * resinBoost * flaming;
-            const burn = Math.min(Fu[i], rate * 0.14 * dt);
+            const burn = Math.min(Fu[i], rate * 0.14 * burnMultiplier * dt);
+            trunkBurn = burn;
             Fu[i] -= burn;
             qCombU = burn * 3650;
             tu += qCombU;
@@ -148,7 +151,7 @@ export function stepFire(state, dt) {
           }
           if (tc > 325 && Fc[i] > 0.005 && Mc[i] < 0.15) {
             const rate = clamp((tc - 305) / 560, 0.1, 1.65) * Fc[i] * o2 * retBlock * resinBoost;
-            const burn = Math.min(Fc[i], rate * 0.21 * dt);
+            const burn = Math.min(Fc[i], rate * 0.21 * burnMultiplier * dt);
             Fc[i] -= burn;
             qCombC = burn * 4100;
             tc += qCombC;
@@ -168,8 +171,17 @@ export function stepFire(state, dt) {
           tc -= (tc - T_AMB) * (0.19 + windMag * 0.01) * dt;
           tc = clamp(tc, T_AMB, 1160);
 
-          if (tg < 40 && Mg[i] < ambMoist * 0.7) {
-            Mg[i] += (ambMoist * 0.7 - Mg[i]) * 0.015 * dt;
+          if (trunkBurn > 0 || emberHeat[i] > 0) {
+            let heat = advanceHotspot(emberHeat[i], trunkBurn, Mg[i], dt);
+            if (canRekindle(heat, Math.max(tg, tu, tc), Mg[i], retardant[i], windSpeed, windMag)) {
+              const released = heat * 0.72;
+              heat -= released;
+              tg = Math.max(tg, 350 + released * 0.45);
+              totalPowerMW += released * 0.00055;
+              rekindled++;
+            }
+            emberHeat[i] = heat;
+            if (heat > 0) tileStillHot = true;
           }
           if (retardant[i] > 0 && tg > 380) {
             retardant[i] = Math.max(0, retardant[i] - 0.012 * dt);
@@ -220,5 +232,5 @@ export function stepFire(state, dt) {
 
   state.tileActive = tileNext;
   state.tileNext = tileActive;
-  return { activeTiles, totalPowerMW, spottingEvents, fallingEvents };
+  return { activeTiles, totalPowerMW, spottingEvents, fallingEvents, rekindled };
 }

@@ -1,6 +1,10 @@
 import { defineConfig } from '@playwright/test';
 
 const baseURL = 'http://127.0.0.1:4173/fire-simulator/';
+const channel = process.env.PLAYWRIGHT_CHANNEL;
+const useDefaultWebGL = process.platform === 'win32' && channel === 'msedge';
+const browserArgs = ['--num-raster-threads=1', '--mute-audio'];
+if (!useDefaultWebGL) browserArgs.push('--use-angle=swiftshader', '--enable-unsafe-swiftshader');
 
 export default defineConfig({
   testDir: './test/e2e',
@@ -13,13 +17,11 @@ export default defineConfig({
   use: {
     baseURL,
     browserName: 'chromium',
-    channel: process.env.PLAYWRIGHT_CHANNEL,
+    channel,
     viewport: { width: 760, height: 580 },
     deviceScaleFactor: 1,
     trace: 'retain-on-failure',
-    launchOptions: {
-      args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--num-raster-threads=1', '--mute-audio']
-    }
+    launchOptions: { args: browserArgs }
   },
   webServer: {
     command: 'node scripts/serve-site.js',

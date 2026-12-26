@@ -4,8 +4,9 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { createDaylight } from './daylight.js';
 
-export function createViewport(canvas) {
+export function createViewport(canvas, uniforms) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
@@ -40,12 +41,7 @@ export function createViewport(canvas) {
   composer.addPass(bloomPass);
   composer.addPass(new OutputPass());
 
-  const hemiLight = new THREE.HemisphereLight(0xbbe0ff, 0x3b4d32, 0.85);
-  scene.add(hemiLight);
-
-  const sunLight = new THREE.DirectionalLight(0xfff1d6, 1.55);
-  sunLight.position.set(140, 190, 95);
-  scene.add(sunLight);
+  const setDaylight = createDaylight(scene, uniforms);
 
   const forwards = new THREE.Vector3();
   const right = new THREE.Vector3();
@@ -75,16 +71,6 @@ export function createViewport(canvas) {
     controls.target.set(x, y, z);
   }
 
-  function setHaze(power) {
-    const smokeHaze = Math.min(1.0, power / 140);
-    scene.background.setRGB(
-      0.55 - smokeHaze * 0.24,
-      0.71 - smokeHaze * 0.45,
-      0.85 - smokeHaze * 0.65
-    );
-    scene.fog.color.copy(scene.background);
-  }
-
   function setQuality(quality) {
     useBloom = quality === 'ultra' || quality === 'high';
     bloomPass.enabled = useBloom && !thermalView;
@@ -104,5 +90,9 @@ export function createViewport(canvas) {
     composer.setSize(window.innerWidth, window.innerHeight);
   });
 
-  return { scene, camera, updateCamera, centerCamera, moveTarget, setHaze, setQuality, setThermalView, render: () => composer.render() };
+  return {
+    scene, camera, updateCamera, centerCamera, moveTarget, setQuality, setThermalView,
+    setDaylight: (cycle, power) => setDaylight(cycle, power, thermalView),
+    render: () => composer.render()
+  };
 }

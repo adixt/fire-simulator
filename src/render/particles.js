@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CELL_SIZE, FLUID_N, HALF_WORLD, WORLD_SIZE } from '../config.js';
-import { worldToGrid } from '../world/coordinates.js';
+import { gridToWorld, worldToGrid } from '../world/coordinates.js';
 
 const MAX_SMOKE = 4500;
 const MAX_EMBERS = 1200;
@@ -57,6 +57,19 @@ export function createParticles(scene, queueAction) {
     c[idx * 3] = isSteam ? 0.94 : g * 1.15;
     c[idx * 3 + 1] = isSteam ? 0.96 : g;
     c[idx * 3 + 2] = isSteam ? 1.0 : g * 0.95;
+  }
+
+  function spawnAirDropSteam({ gx, gz, fraction }, sampleHeight) {
+    const { x, z } = gridToWorld(gx, gz);
+    const ground = sampleHeight(x, z);
+    const spread = 2 + fraction * 10;
+    const count = 3 + Math.round(fraction * 35);
+    for (let i = 0; i < count; i++) {
+      const offsetX = (Math.random() - 0.5) * spread * 2;
+      const offsetZ = (Math.random() - 0.5) * spread * 2;
+      const height = ground + 2 + fraction * (3 + Math.random() * 14);
+      spawnSmoke(x + offsetX, height, z + offsetZ, 4.5 + fraction * 8, true);
+    }
   }
 
   function spawnSpottingEmber(ev, sampleHeightWorld) {
@@ -137,7 +150,7 @@ export function createParticles(scene, queueAction) {
   }
 
   return {
-    spawnSmoke, spawnSpottingEmber, update, clear,
+    spawnSmoke, spawnAirDropSteam, spawnSpottingEmber, update, clear,
     setSmokeVisible: visible => { smokePoints.visible = visible; }
   };
 }

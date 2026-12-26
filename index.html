@@ -113,20 +113,21 @@
       <p>Temperatura FLIR (°C)</p>
       <div id="flir-colors" class="flir-colors" aria-hidden="true"></div>
       <div id="flir-ticks" class="flir-ticks"></div>
+      <p>Pola z ukrytym żarem: <strong id="stat-hotspots">0</strong></p>
     </div>
 
     <div class="divider"></div>
     <div class="section-title">WARUNKI I JAKOŚĆ</div>
     <div class="control-row">
-      <label>Siła wiatru <span id="val-wind-speed">18 km/h</span></label>
+      <label for="sl-wind-speed">Bazowa siła wiatru <span id="val-wind-speed">18 km/h</span></label>
       <input id="sl-wind-speed" type="range" min="0" max="60" step="1" value="18" />
     </div>
     <div class="control-row">
-      <label>Kierunek wiatru <span id="val-wind-dir">90°</span></label>
+      <label for="sl-wind-dir">Kierunek wiatru <span id="val-wind-dir">90°</span></label>
       <input id="sl-wind-dir" type="range" min="0" max="359" step="1" value="90" />
     </div>
     <div class="control-row">
-      <label>Wilgotność (RH) <span id="val-rh">28%</span></label>
+      <label for="sl-rh">Bazowa wilgotność (RH) <span id="val-rh">28%</span></label>
       <input id="sl-rh" type="range" min="8" max="85" step="1" value="28" />
     </div>
     <div class="control-row">
@@ -176,7 +177,12 @@
         <span>PROGNOZA POGODY</span>
         <span id="forecast-event" class="tag-calm">Stabilnie</span>
       </div>
+      <div class="forecast-conditions">
+        <span><time id="day-clock">08:00</time> <strong id="day-phase">Dzień</strong></span>
+        <span>RH <strong id="current-rh">28%</strong></span>
+      </div>
       <div id="forecast-text" class="small-text">Brak gwałtownych zmian wiatru.</div>
+      <div id="drop-report" class="small-text hidden"></div>
     </div>
 
     <div id="inspector-box" class="info-card">
@@ -188,6 +194,7 @@
         <div>Ściółka: <strong id="insp-tg">—</strong></div>
         <div>Podszyt: <strong id="insp-tu">—</strong></div>
         <div>Korony: <strong id="insp-tc">—</strong></div>
+        <div>Żar pni: <strong id="insp-embers">—</strong></div>
         <div>Wilgoć: <strong id="insp-m">—</strong></div>
         <div>Paliwo: <strong id="insp-f">—</strong></div>
         <div>Wiatr 3D: <strong id="insp-w">—</strong></div>

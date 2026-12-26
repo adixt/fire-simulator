@@ -5,7 +5,7 @@ const APPROACH_DISTANCE = 140;
 const DEPARTURE_DISTANCE = 148;
 const FLIGHT_SPEED = 78;
 
-export function createAircraft(scene, { queueAction, spawnSmoke, sampleHeightWorld, playTone }) {
+export function createAircraft(scene, { queueAction, sampleHeightWorld, playTone }) {
   const aircraftList = [];
 
   function spawnAircraftDrop(route, type) {
@@ -59,11 +59,7 @@ export function createAircraft(scene, { queueAction, spawnSmoke, sampleHeightWor
 
   function dropAt(type, x, z) {
     const { gx, gz } = worldToGrid(x, z);
-    queueAction({ action: type, gx, gz, radius: 9, strength: 1.0 });
-    const height = sampleHeightWorld(x, z) + 2;
-    for (let k = 0; k < 10; k++) {
-      spawnSmoke(x + (Math.random() - 0.5) * 6, height, z + (Math.random() - 0.5) * 6, 4.5, true);
-    }
+    queueAction({ action: type, source: 'aircraft', gx, gz, radius: 9, strength: 1.0 });
   }
 
   function removeAircraft(mesh) {

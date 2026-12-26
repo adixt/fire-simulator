@@ -21,7 +21,9 @@ export function createSimulationTextures(initial) {
     uWindTex: { value: wind },
     uTileMaskTex: { value: tiles },
     uViewMode: { value: 0 },
-    uSunDir: { value: new THREE.Vector3(0.55, 0.72, 0.42).normalize() }
+    uSunDir: { value: new THREE.Vector3() },
+    uSunLight: { value: new THREE.Color() },
+    uAmbientLight: { value: new THREE.Color() }
   };
 
   function upload({ stateBuf, crownBuf, windBuf, tileBuf }) {

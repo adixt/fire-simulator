@@ -239,6 +239,23 @@ select {
   color: var(--muted);
 }
 
+.forecast-conditions {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+  font-size: 11px;
+}
+
+.forecast-conditions time {
+  color: var(--cyan);
+  font-family: var(--font-mono);
+}
+
+#drop-report {
+  margin-top: 6px;
+}
+
 .progress-label {
   display: flex;
   justify-content: space-between;

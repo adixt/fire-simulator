@@ -1,11 +1,18 @@
 import { T_AMB, wakeCellHalo } from './physics-utils.js';
+import { quenchHotspot } from './hotspots.js';
+import { waterRemainingAfterFlight } from './water-drop.js';
 
 export function applyAction(state, cmd) {
-  const { N, TILE, riverMask, Tg, Tu, Tc, Fg, Fu, Fc, Mg, Mu, Mc, retardant, charMap } = state;
+  const { N, TILE, riverMask, Tg, Tu, Tc, Fg, Fu, Fc, Mg, Mu, Mc, retardant, charMap, emberHeat } = state;
   const gx0 = cmd.gx | 0;
   const gz0 = cmd.gz | 0;
   const rad = Math.max(1, Math.ceil(cmd.radius || 5));
   const r2 = rad * rad;
+  const airWater = cmd.action === 'water' && cmd.source === 'aircraft';
+  let releasedWater = 0;
+  let evaporatedWater = 0;
+  let vaporX = 0;
+  let vaporZ = 0;
 
   for (let dz = -rad; dz <= rad; dz++) {
     const gz = gz0 + dz;
@@ -30,13 +37,23 @@ export function applyAction(state, cmd) {
           Mu[i] *= 0.25; Mc[i] *= 0.3;
         }
       } else if (cmd.action === 'water') {
-        const cool = (cmd.strength || 1.0) * falloff;
+        const dose = (cmd.strength ?? 1.0) * falloff;
+        let cool = dose;
+        if (airWater) {
+          cool *= waterRemainingAfterFlight(Math.max(Tg[i], Tu[i], Tc[i]));
+          const evaporated = dose - cool;
+          releasedWater += dose;
+          evaporatedWater += evaporated;
+          vaporX += gx * evaporated;
+          vaporZ += gz * evaporated;
+        }
         Tg[i] = T_AMB + (Tg[i] - T_AMB) * Math.max(0.05, 1.0 - 0.88 * cool);
         Tu[i] = T_AMB + (Tu[i] - T_AMB) * Math.max(0.05, 1.0 - 0.85 * cool);
         Tc[i] = T_AMB + (Tc[i] - T_AMB) * Math.max(0.05, 1.0 - 0.88 * cool);
         Mg[i] = Math.min(1.0, Mg[i] + 0.85 * cool);
         Mu[i] = Math.min(1.0, Mu[i] + 0.72 * cool);
         Mc[i] = Math.min(1.0, Mc[i] + 0.72 * cool);
+        emberHeat[i] = quenchHotspot(emberHeat[i], cool);
       } else if (cmd.action === 'retardant') {
         const str = falloff * (cmd.strength || 1.0);
         retardant[i] = Math.min(1.0, retardant[i] + 0.95 * str);
@@ -57,4 +74,11 @@ export function applyAction(state, cmd) {
   }
   const tileR = Math.max(1, Math.ceil(rad / TILE) + 1);
   wakeCellHalo(state, gx0, gz0, tileR);
+  if (releasedWater > 0) {
+    return {
+      gx: evaporatedWater > 0 ? vaporX / evaporatedWater : gx0,
+      gz: evaporatedWater > 0 ? vaporZ / evaporatedWater : gz0,
+      fraction: evaporatedWater / releasedWater
+    };
+  }
 }

@@ -1,14 +1,16 @@
 import { clamp } from './physics-utils.js';
 import { T_AMB, SURFACE_TEMPERATURE_SPAN, CROWN_TEMPERATURE_SPAN } from './temperature.js';
+import { HOTSPOT_TEMPERATURE_SPAN, VISIBLE_EMBER_HEAT } from './hotspots.js';
 
 export function encodeSnapshot(state, { stateBuf, crownBuf, windBuf, tileBuf }) {
-  const { NN, FNN, CELL, Tg, Tu, Tc, Mg, Fg, Fc, riverMask, roadMask, charMap, retardant, vx, vz, wz, vort, tileActive } = state;
+  const { NN, FNN, CELL, Tg, Tu, Tc, Mg, Fg, Fc, riverMask, roadMask, charMap, emberHeat, retardant, vx, vz, wz, vort, tileActive } = state;
   const stateRGBA = new Uint8Array(stateBuf);
   const crownRGBA = new Uint8Array(crownBuf);
   const windRGBA = new Uint8Array(windBuf);
   const tileMaskOut = new Uint8Array(tileBuf);
   let burnedCells = 0;
   let totalLandCells = 0;
+  let hotspots = 0;
 
   for (let i = 0; i < NN; i++) {
     const o = i * 4;
@@ -17,6 +19,7 @@ export function encodeSnapshot(state, { stateBuf, crownBuf, windBuf, tileBuf }) 
       if (charMap[i] > 0.42) burnedCells++;
     }
     const maxT = Math.max(Tg[i], Tu[i]);
+    if (emberHeat[i] >= VISIBLE_EMBER_HEAT && Math.max(maxT, Tc[i]) < 155) hotspots++;
     stateRGBA[o]     = clamp(((maxT - T_AMB) / SURFACE_TEMPERATURE_SPAN) * 255, 0, 255) | 0;
     stateRGBA[o + 1] = clamp(charMap[i] * 255, 0, 255) | 0;
     stateRGBA[o + 2] = clamp(Mg[i] * 255, 0, 255) | 0;
@@ -24,7 +27,8 @@ export function encodeSnapshot(state, { stateBuf, crownBuf, windBuf, tileBuf }) 
 
     crownRGBA[o]     = clamp(((Tc[i] - T_AMB) / CROWN_TEMPERATURE_SPAN) * 255, 0, 255) | 0;
     crownRGBA[o + 1] = clamp(Fc[i] * 255, 0, 255) | 0;
-    crownRGBA[o + 2] = clamp(((Tg[i] - T_AMB) / SURFACE_TEMPERATURE_SPAN) * 255, 0, 255) | 0;
+    // Blue carries hidden trunk heat; the exposed temperatures still drive flames and smoke.
+    crownRGBA[o + 2] = clamp(emberHeat[i] / HOTSPOT_TEMPERATURE_SPAN * 255, 0, 255) | 0;
     crownRGBA[o + 3] = clamp(Fg[i] * 255, 0, 255) | 0;
   }
 
@@ -42,6 +46,7 @@ export function encodeSnapshot(state, { stateBuf, crownBuf, windBuf, tileBuf }) 
 
   return {
     burnedPct: totalLandCells > 0 ? (burnedCells / totalLandCells) * 100 : 0,
-    burnedHa: burnedCells * (CELL * CELL) / 10000
+    burnedHa: burnedCells * (CELL * CELL) / 10000,
+    hotspots
   };
 }

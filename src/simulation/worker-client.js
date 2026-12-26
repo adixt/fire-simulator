@@ -41,7 +41,7 @@ export function createWorkerClient({ onSnapshot, onInspect, onError }) {
   };
   worker.onerror = onError;
 
-  function start(mission, world) {
+  function start(mission, world, environment = mission) {
     epoch++;
     ready = false;
     actions = [];
@@ -53,9 +53,10 @@ export function createWorkerClient({ onSnapshot, onInspect, onError }) {
       fluidN: FLUID_N,
       worldSize: WORLD_SIZE,
       seed: mission.seed,
-      windSpeed: mission.windSpeed,
-      windDir: mission.windDir,
-      rh: mission.rh,
+      windSpeed: environment.windSpeed,
+      windDir: environment.windDir,
+      rh: environment.rh,
+      burnPeriod: environment.burnPeriod,
       slopeX: world.slopeX,
       slopeZ: world.slopeZ,
       riverMask: world.riverMask,
@@ -68,11 +69,11 @@ export function createWorkerClient({ onSnapshot, onInspect, onError }) {
     });
   }
 
-  function step(dt, buildingCells) {
+  function step(dt, buildingCells, environment) {
     if (!ready || !available) return;
 
     worker.postMessage(
-      { type: 'step', epoch, dt, actions, buildingCells, ...available },
+      { type: 'step', epoch, dt, actions, buildingCells, environment, ...available },
       Object.values(available)
     );
     actions = [];

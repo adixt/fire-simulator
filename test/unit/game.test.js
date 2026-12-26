@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { HALF_WORLD } from '../../src/config.js';
 import { createDropRoute, isAirDropTool } from '../../src/game/air-drop.js';
+import { DAY_LENGTH_SECONDS, sampleDayCycle } from '../../src/game/day-cycle.js';
 import { createMission } from '../../src/game/mission.js';
 import { createStorm } from '../../src/game/storm.js';
 import { createTools } from '../../src/game/tools.js';
@@ -138,4 +139,20 @@ test('a dry storm schedules lightning and wind shifts on distinct timers', t => 
   assert.deepEqual(actions, [{ action: 'lightning', gx: 112, gz: 112, radius: 5 }]);
   storm.tick(10, 350);
   assert.deepEqual(directions, [47]);
+});
+
+test('one accelerated day wraps its clock and preserves the baseline of weather controls', () => {
+  const base = { rh: 30, windSpeed: 26, windDir: 270 };
+  const dawn = sampleDayCycle(0, base, 6);
+  const noon = sampleDayCycle(DAY_LENGTH_SECONDS / 4, base, 6);
+  const dusk = sampleDayCycle(DAY_LENGTH_SECONDS / 2, base, 6);
+  const night = sampleDayCycle(DAY_LENGTH_SECONDS * 0.75, base, 6);
+  assert.deepEqual([dawn.phase, noon.phase, dusk.phase, night.phase], ['Świt', 'Południe', 'Zmierzch', 'Noc']);
+  assert.deepEqual([dawn.time, noon.time, dusk.time, night.time], ['06:00', '12:00', '18:00', '00:00']);
+  assert.deepEqual(sampleDayCycle(DAY_LENGTH_SECONDS, base, 6), dawn);
+  assert.ok(night.weather.rh > base.rh && noon.weather.rh < base.rh);
+  assert.ok(night.weather.windSpeed < base.windSpeed && noon.weather.windSpeed > base.windSpeed);
+  assert.ok(noon.weather.burnPeriod > dusk.weather.burnPeriod);
+  assert.equal(night.weather.windDir, 270);
+  assert.deepEqual(base, { rh: 30, windSpeed: 26, windDir: 270 });
 });

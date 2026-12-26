@@ -63,6 +63,8 @@ export function createTerrain(scene, sharedUniforms) {
         uniform sampler2D uTileMaskTex;
         uniform int uViewMode;
         uniform vec3 uSunDir;
+        uniform vec3 uSunLight;
+        uniform vec3 uAmbientLight;
         uniform float uHalfWorld;
         uniform float uWorldSize;
         uniform float uTilesN;
@@ -85,7 +87,7 @@ export function createTerrain(scene, sharedUniforms) {
           float ret = st.a;
 
           if (uViewMode == 1) {
-            gl_FragColor = vec4(flirIronbow(decodeTemperature(st.r, cr.r)), 1.0);
+            gl_FragColor = vec4(flirIronbow(decodeTemperature(st.r, cr.r, cr.b)), 1.0);
             return;
           }
 
@@ -109,8 +111,8 @@ export function createTerrain(scene, sharedUniforms) {
             col = mix(col, charCol, smoothstep(0.08, 0.72, charred));
           }
 
-          float ndl = max(0.24, dot(vNormal, uSunDir));
-          col *= ndl * 1.15;
+          float ndl = max(0.0, dot(vNormal, uSunDir));
+          col *= uAmbientLight + uSunLight * ndl;
 
           float pulse = 0.78 + 0.22 * sin(uTime * 5.0 + vWorldPos.x * 0.8 + vWorldPos.z * 0.8);
           vec3 glow = blackbody(st.r * 1.15) * (0.9 + wn.b * 0.9) * pulse;

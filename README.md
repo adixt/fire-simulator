@@ -9,6 +9,12 @@ Trójwymiarowy symulator rozprzestrzeniania się pożarów lasu w przeglądarce.
 - Jasne drogi szutrowe na terenie i minimapie wyznaczają pasy bez paliwa. W trybie **Termo FLIR** legenda pokazuje skalę temperatury w °C.
 - Przycisk głośnika włącza dźwięk. Suwak **Głośność (Master)** reguluje jednocześnie odgłosy otoczenia i sygnały.
 
+## Cykl dobowy i dogaszanie
+
+- Doba trwa 144 sekundy symulacji i zatrzymuje się podczas pauzy. Panel prognozy pokazuje porę dnia i bieżącą wilgotność. Suwaki wiatru i wilgotności ustawiają wartości bazowe. W nocy wiatr słabnie, a paliwo chłonie wilgoć. W południe paliwo wysycha szybciej i mocniej się pali.
+- Nad komórkami rozgrzanymi powyżej 600°C odparowuje większość wody z samolotu. Obłok pary pokazuje miejsce parowania, a panel prognozy podaje jego najwyższy udział w ostatniej serii zrzutów.
+- Po przejściu ognia użyj **Termo FLIR** i inspektora, żeby znaleźć żar w pniach. Zraszacz naziemny pomaga go dogasić. Silny wiatr może ponownie rozpalić wysuszone zgliszcza.
+
 ## Struktura plików
 
 | Ścieżka | Zawartość |
@@ -41,7 +47,7 @@ Zainstaluj Node.js 26 i wykonaj `npm ci`.
 | `npm run test:e2e` | Budowa strony i test doświadczenia gracza w jednej przeglądarce |
 | `npm run test:all` | Testy Node, a potem E2E |
 
-Przed pierwszym lokalnym E2E wykonaj `npx playwright install chromium`. Jeżeli masz już Edge, możesz ustawić `PLAYWRIGHT_CHANNEL=msedge` i użyć tej przeglądarki. Na słabszej maszynie wystarczy uruchomić `npm test` lokalnie i sprawdzić wynik E2E w GitHub Actions. Playwright używa jednego workera.
+Przed pierwszym lokalnym E2E wykonaj `npx playwright install chromium`. Na Windowsie możesz ustawić `PLAYWRIGHT_CHANNEL=msedge`, aby użyć zainstalowanego Edge z jego domyślną konfiguracją WebGL. Na słabszej maszynie wystarczy uruchomić `npm test` lokalnie i sprawdzić wynik E2E w GitHub Actions. Playwright używa jednego workera.
 
 Aby obejrzeć artefakt lokalnie, wykonaj `npm run build` i `npm run preview`, a potem otwórz `http://127.0.0.1:4173/fire-simulator/`.
 

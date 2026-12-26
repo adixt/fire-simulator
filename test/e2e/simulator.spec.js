@@ -20,10 +20,13 @@ test('the Pages artifact runs the simulator, air drops and alerts from the proje
     await expect(toast).toContainText('Laboratorium Fizyczne');
     await page.locator('#sel-quality').selectOption('low');
     await expect(page.locator('#stat-worker')).not.toHaveText('0.0 ms');
+    await expect(page.locator('#day-phase')).toHaveText('Dzień');
+    await expect(page.locator('#day-clock')).not.toHaveText('08:00');
 
     await page.getByRole('button', { name: 'Termo FLIR' }).click();
     await expect(page.locator('#flir-legend')).toBeVisible();
     await expect(page.locator('#flir-ticks')).toContainText('≥1000');
+    await expect(page.locator('#stat-hotspots')).toHaveText('0');
     await page.getByRole('button', { name: '3D Real' }).click();
     await expect(page.locator('#flir-legend')).toBeHidden();
 
@@ -58,6 +61,12 @@ test('the Pages artifact runs the simulator, air drops and alerts from the proje
       await page.getByRole('button', { name: 'MISJE', exact: true }).click();
       await page.locator(`[data-mission="${id}"] button`).click();
       await expect(page.locator('#stat-buildings')).toHaveText(survivors);
+      if (id === 'storm') {
+        await expect(page.locator('#day-phase')).toHaveText('Noc');
+        await expect(page.locator('#current-rh')).toHaveText('38%');
+        await expect(page.locator('#stat-wind')).toHaveText('15 km/h → SE');
+        await expect(page.locator('#val-wind-speed')).toHaveText('26 km/h');
+      }
     }
 
     const { x, z } = MISSIONS.village.buildings[0];
@@ -85,6 +94,7 @@ test('the Pages artifact runs the simulator, air drops and alerts from the proje
     await expect(page.locator('#btn-pause')).toHaveText('▶');
     await page.locator('#btn-reset').click();
     await expect(page.locator('#stat-time')).toHaveText('00:00');
+    await expect(page.locator('#day-clock')).toHaveText('10:00');
     await expect.poll(marker).toEqual([56, 245, 157, 255]);
   });
 

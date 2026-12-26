@@ -1,4 +1,5 @@
 import { T_AMB, clamp } from './physics-utils.js';
+import { speciesMoistureFactor } from './fuel-weather.js';
 
 export function createState(msg) {
   const { gridN: N, tileSize: TILE, fluidN: FN, worldSize: WORLD, windSpeed, windDir: windDirDeg, rh: relHumidity } = msg;
@@ -27,6 +28,7 @@ export function createState(msg) {
   const Mc = new Float32Array(NN);
   const retardant = new Float32Array(NN);
   const charMap = new Float32Array(NN);
+  const emberHeat = new Float32Array(NN);
   const trunkHP = new Float32Array(NN);
   const o2Map = new Float32Array(NN);
 
@@ -42,7 +44,7 @@ export function createState(msg) {
   const div = new Float32Array(FNN);
   const p = new Float32Array(FNN);
 
-  const baseMoist = clamp(relHumidity / 100, 0.08, 0.85);
+  const baseMoist = clamp(relHumidity / 100, 0.08, 0.95);
   const initFuelG = new Float32Array(msg.fuelG);
   const initFuelU = new Float32Array(msg.fuelU);
   const initFuelC = new Float32Array(msg.fuelC);
@@ -59,8 +61,7 @@ export function createState(msg) {
       Fu[i] = initFuelU[i];
       Fc[i] = initFuelC[i];
       // Gatunki: 0=sosna (żywiczna), 1=buk/dąb (wilgotny), 2=martwy świerk (suchy)
-      const sp = speciesMap[i];
-      const spM = sp === 2 ? 0.25 : (sp === 1 ? 1.38 : 0.88);
+      const spM = speciesMoistureFactor(speciesMap[i]);
       Mg[i] = clamp(baseMoist * spM * 0.85, 0.04, 0.92);
       Mu[i] = clamp(baseMoist * spM * 1.05, 0.05, 0.95);
       Mc[i] = clamp(baseMoist * spM * 1.12, 0.05, 0.98);
@@ -85,20 +86,22 @@ export function createState(msg) {
   return {
     N, NN, TILE, TN, FN, FNN, WORLD, CELL,
     slopeX, slopeZ, riverMask, roadMask, speciesMap,
-    Tg, Tu, Tc, Tg2, Tu2, Tc2, Fg, Fu, Fc, Mg, Mu, Mc, retardant, charMap, trunkHP, o2Map,
+    Tg, Tu, Tc, Tg2, Tu2, Tc2, Fg, Fu, Fc, Mg, Mu, Mc, retardant, charMap, emberHeat, trunkHP, o2Map,
     tileActive, tileNext, vx, vz, vx0, vz0, wz, vort, div, p,
-    windSpeed, windDirDeg, relHumidity, rand
+    windSpeed, windDirDeg, relHumidity, burnPeriod: msg.burnPeriod ?? 0,
+    fuelWeatherElapsed: 0, fuelWeatherBand: 0, rand
   };
 }
 
-export function updateEnvironment(state, { windSpeed, windDir, rh }) {
+export function updateEnvironment(state, { windSpeed, windDir, rh, burnPeriod }) {
   if (windSpeed !== undefined) state.windSpeed = windSpeed;
   if (windDir !== undefined) state.windDirDeg = windDir;
   if (rh !== undefined) state.relHumidity = rh;
+  if (burnPeriod !== undefined) state.burnPeriod = burnPeriod;
 }
 
 export function inspectCell(state, gx, gz) {
-  const { N, FN, TILE, TN, Tg, Tu, Tc, Mg, Fg, Fc, vx, vz, wz, tileActive } = state;
+  const { N, FN, TILE, TN, Tg, Tu, Tc, Mg, Fg, Fc, emberHeat, vx, vz, wz, tileActive } = state;
   gx = clamp(gx | 0, 0, N - 1);
   gz = clamp(gz | 0, 0, N - 1);
   const i = gz * N + gx;
@@ -109,7 +112,7 @@ export function inspectCell(state, gx, gz) {
   const tz = (gz / TILE) | 0;
   return {
     tg: Tg[i], tu: Tu[i], tc: Tc[i],
-    mg: Mg[i], fg: Fg[i], fc: Fc[i],
+    mg: Mg[i], fg: Fg[i], fc: Fc[i], emberHeat: emberHeat[i],
     vx: vx[fi], vz: vz[fi], wz: wz[fi],
     tx, tz, active: tileActive[tz * TN + tx] === 1
   };
