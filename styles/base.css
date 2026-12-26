@@ -1,0 +1,112 @@
+:root {
+  --bg-panel: rgba(11, 16, 24, 0.84);
+  --bg-card: rgba(20, 29, 42, 0.78);
+  --border: rgba(120, 155, 200, 0.22);
+  --text: #e6eef8;
+  --muted: #8ea3be;
+  --accent: #ff6b2b;
+  --cyan: #38d9f5;
+  --ok: #38d39f;
+  --warn: #f5b938;
+  --danger: #ff4757;
+  --font-ui: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #070b11;
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 13px;
+}
+
+#sim-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  display: block;
+}
+
+.panel {
+  position: fixed;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  z-index: 10;
+}
+
+/* BUTTONS */
+button, select {
+  font-family: inherit;
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+button:hover, select:hover {
+  background: rgba(255, 255, 255, 0.13);
+  border-color: rgba(155, 195, 240, 0.42);
+}
+
+.btn-icon {
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+}
+
+.btn-small {
+  height: 32px;
+  padding: 0 11px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.btn-small.accent, .btn-primary {
+  background: linear-gradient(135deg, #ff6b2b, #d9431f);
+  border-color: rgba(255, 145, 95, 0.55);
+  color: #fff;
+  font-weight: 700;
+}
+
+.btn-small.accent:hover, .btn-primary:hover {
+  filter: brightness(1.12);
+}
+
+.btn-primary {
+  padding: 9px 14px;
+  width: 100%;
+  font-size: 12.5px;
+}
+
+.btn-action {
+  width: 100%;
+  padding: 8px 10px;
+  margin-top: 6px;
+  font-weight: 600;
+  background: rgba(56, 217, 245, 0.12);
+  border-color: rgba(56, 217, 245, 0.35);
+  color: #9beeff;
+}
+
+
+.hidden { display: none !important; }

@@ -1,0 +1,200 @@
+import { AudioEngine } from './audio/engine.js';
+import { createMission } from './game/mission.js';
+import { createLightning, createStorm } from './game/storm.js';
+import { createTools } from './game/tools.js';
+import { createAircraft } from './render/aircraft.js';
+import { createBuildings } from './render/buildings.js';
+import { createFlames } from './render/flames.js';
+import { createForest } from './render/forest.js';
+import { createParticles } from './render/particles.js';
+import { createQualityController } from './render/quality.js';
+import { createSimulationTextures } from './render/simulation-textures.js';
+import { createTerrain } from './render/terrain.js';
+import { createViewport } from './render/viewport.js';
+import { createWindArrows } from './render/wind-arrows.js';
+import { createWorkerClient } from './simulation/worker-client.js';
+import { createHud } from './ui/hud.js';
+import { bindMapInput } from './ui/map-input.js';
+import { createMinimap } from './ui/minimap.js';
+import { sampleHeightWorld } from './world/coordinates.js';
+import { generateWorldData } from './world/generate.js';
+
+const VIEW_MODES = { normal: 0, flir: 1, wind: 2, tiles: 3 };
+
+export function startSimulator(canvas, minimapCanvas) {
+  let world;
+  let activeTool = 'ignite';
+  let view = 'normal';
+  let paused = false;
+  let timeScale = 1;
+  let previousTime;
+
+  const mission = createMission();
+  const hud = createHud();
+  const audio = new AudioEngine();
+  const playTone = audio.playTone.bind(audio);
+  const viewport = createViewport(canvas);
+  const quality = createQualityController(viewport.setQuality);
+  const worker = createWorkerClient({
+    onSnapshot,
+    onInspect: hud.showInspection,
+    onError: () => hud.showToast('Nie udało się uruchomić fizyki symulacji.')
+  });
+  const textures = createSimulationTextures(worker.initialBuffers);
+  const { uniforms } = textures;
+  const { scene, camera } = viewport;
+  const sampleHeight = (x, z) => sampleHeightWorld(world, x, z);
+  const terrain = createTerrain(scene, uniforms);
+  const forest = createForest(scene, uniforms, worker.queue);
+  const buildings = createBuildings(scene);
+  const flames = createFlames(scene, uniforms);
+  const particles = createParticles(scene, worker.queue);
+  const windArrows = createWindArrows(scene);
+  const aircraft = createAircraft(scene, {
+    queueAction: worker.queue, spawnSmoke: particles.spawnSmoke, sampleHeightWorld: sampleHeight, playTone
+  });
+  const minimap = createMinimap(minimapCanvas, {
+    onNavigate: (x, z) => viewport.moveTarget(x, sampleHeight(x, z), z)
+  });
+  const useTool = createTools({
+    spend: mission.spend, queue: worker.queue, inspect: worker.inspect,
+    spawnAircraft: aircraft.spawnAircraftDrop, spawnSmoke: particles.spawnSmoke, showToast: hud.showToast, playTone
+  });
+  const storm = createStorm({
+    onLightning(action) {
+      worker.queue(action);
+      hud.showToast('⚡ Sucha burza! Nowe uderzenie pioruna!');
+      playTone(135, 35, 0.9, 'sawtooth', 0.18);
+    },
+    onWindChange(direction) {
+      hud.showWindShift(direction);
+      updateWeather();
+    }
+  });
+  const keysHeld = bindMapInput(canvas, {
+    scene, camera, getTerrain: () => terrain.mesh, getTool: () => activeTool,
+    useTool: (point, isDrag) => useTool(activeTool, point, isDrag), selectTool, togglePause
+  });
+
+  hud.bind({
+    selectTool, selectView, updateWeather, togglePause,
+    cycleSpeed() {
+      timeScale = timeScale === 4 ? 1 : timeScale * 2;
+      return timeScale;
+    },
+    toggleAudio: () => audio.toggle(),
+    resetMission: () => startMission(mission.scenario.id),
+    retryMission: () => chooseMission(mission.scenario.id),
+    chooseMission,
+    triggerLightning() {
+      worker.queue(createLightning(24));
+      hud.showToast('⚡ Uderzenie pioruna w lesie!');
+      playTone(140, 38, 0.9, 'sawtooth', 0.2);
+    },
+    selectQuality: quality.select
+  });
+
+  function drawMinimap() {
+    minimap.draw(world, textures, mission.buildings, view);
+  }
+
+  function onSnapshot(snapshot) {
+    textures.upload(snapshot);
+    for (const event of snapshot.stats.spottingEvents) particles.spawnSpottingEmber(event, sampleHeight);
+    for (const event of snapshot.stats.fallingEvents) forest.triggerTreeFall(event);
+    for (const index of mission.recordSnapshot(snapshot)) {
+      buildings.markDestroyed(index);
+      hud.showToast('⚠️ Obiekt spłonął! Wzmocnij obronę!');
+      playTone(420, 160, 0.45, 'sawtooth', 0.14);
+    }
+    flames.update(textures, sampleHeight, quality.effective);
+    drawMinimap();
+  }
+
+  function selectTool(tool) {
+    activeTool = tool;
+    hud.selectTool(tool);
+  }
+
+  function selectView(mode) {
+    view = mode;
+    uniforms.uViewMode.value = VIEW_MODES[mode];
+    windArrows.setVisible(mode === 'wind');
+    particles.setSmokeVisible(mode !== 'flir');
+    hud.selectView(mode);
+    drawMinimap();
+  }
+
+  function setPaused(value) {
+    paused = value;
+    hud.setPaused(value);
+  }
+
+  function togglePause() {
+    setPaused(!paused);
+  }
+
+  function updateWeather() {
+    const weather = hud.readWeather();
+    hud.showWeather(weather);
+    worker.setEnvironment(weather);
+  }
+
+  function chooseMission(id) {
+    setPaused(false);
+    startMission(id);
+  }
+
+  function startMission(id) {
+    const scenario = mission.start(id);
+    storm.reset();
+    aircraft.clear();
+    particles.clear();
+
+    world = generateWorldData(scenario);
+    terrain.build(world, sampleHeight);
+    forest.build(scenario, world, sampleHeight, quality.effective);
+    buildings.build(scenario.buildings, sampleHeight);
+
+    hud.showMission(scenario);
+    hud.showTelemetry(mission, quality);
+    worker.start(scenario, world);
+    viewport.centerCamera();
+    hud.showToast(`Scenariusz uruchomiony: ${scenario.title}`);
+  }
+
+  function animate(now) {
+    requestAnimationFrame(animate);
+    const rawDt = Math.min(0.05, (now - previousTime) * 0.001);
+    previousTime = now;
+    viewport.updateCamera(rawDt, keysHeld);
+
+    if (!paused) {
+      const simDt = rawDt * timeScale;
+      worker.step(Math.min(0.14, simDt * 1.35), mission.buildingCells);
+      mission.advance(simDt, rawDt);
+      uniforms.uTime.value += rawDt;
+      particles.update(simDt, flames.mesh, textures.windData, sampleHeight);
+      forest.update(simDt);
+      windArrows.update(textures.windData, sampleHeight);
+      aircraft.update(rawDt);
+
+      const weather = hud.readWeather();
+      audio.update(mission.stats.totalPowerMW, weather.windSpeed, rawDt);
+      viewport.setHaze(mission.stats.totalPowerMW);
+      if (mission.scenario.storm && !mission.finished) storm.tick(simDt, weather.windDir);
+      const result = mission.evaluate();
+      if (result) {
+        setPaused(true);
+        hud.showSummary(result);
+      }
+    }
+
+    if (quality.tick(rawDt)) hud.showTelemetry(mission, quality);
+    viewport.render();
+  }
+
+  startMission('sandbox');
+  previousTime = performance.now();
+  requestAnimationFrame(animate);
+}

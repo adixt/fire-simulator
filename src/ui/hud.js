@@ -1,0 +1,128 @@
+import { TILES_N } from '../config.js';
+
+const byId = id => document.getElementById(id);
+const setText = (id, value) => { byId(id).textContent = value; };
+
+function formatTime(seconds) {
+  const minutes = String(Math.floor(seconds / 60)).padStart(2, '0');
+  const remainder = String(Math.floor(seconds % 60)).padStart(2, '0');
+  return `${minutes}:${remainder}`;
+}
+
+export function createHud() {
+  let toastTimer;
+  const toast = byId('toast');
+  const windSpeed = byId('sl-wind-speed');
+  const windDir = byId('sl-wind-dir');
+  const humidity = byId('sl-rh');
+  const menu = byId('menu-modal');
+  const summary = byId('summary-modal');
+
+  function showToast(message) {
+    toast.textContent = message;
+    toast.classList.remove('hidden');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.add('hidden'), 3200);
+  }
+
+  function readWeather() {
+    return { windSpeed: Number(windSpeed.value), windDir: Number(windDir.value), rh: Number(humidity.value) };
+  }
+
+  function showWeather({ windSpeed, windDir, rh }) {
+    const directions = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+    setText('val-wind-speed', `${windSpeed} km/h`);
+    setText('val-wind-dir', `${windDir}°`);
+    setText('val-rh', `${rh}%`);
+    setText('stat-wind', `${windSpeed} km/h → ${directions[Math.round(windDir / 45) % 8]}`);
+    byId('wind-compass').style.transform = `rotate(${windDir}deg)`;
+  }
+
+  function showWindShift(direction) {
+    windDir.value = direction;
+    setText('forecast-event', 'Zmiana wiatru!');
+    setText('forecast-text', `Wiatr skręcił na ${direction}° — sprawdź flanki!`);
+  }
+
+  function showMission(scenario) {
+    windSpeed.value = scenario.windSpeed;
+    windDir.value = scenario.windDir;
+    humidity.value = scenario.rh;
+    showWeather(readWeather());
+    setText('mission-badge', scenario.badge);
+    setText('mission-title', scenario.title);
+    setText('mission-desc', scenario.desc);
+    byId('mission-progress-wrap').classList.toggle('hidden', scenario.duration === 0);
+    menu.classList.add('hidden');
+    summary.classList.add('hidden');
+  }
+
+  function showSummary({ won, reason, grade, survived, total, burned, burnedHa, peakPower, averageWorkerMs }) {
+    setText('sum-grade', grade);
+    setText('sum-title', won ? 'Akcja zakończona sukcesem!' : 'Obrona przełamana');
+    setText('sum-desc', reason);
+    setText('sum-burned', `${burned.toFixed(1)}% (${burnedHa.toFixed(1)} ha)`);
+    setText('sum-buildings', total ? `${survived} / ${total}` : '—');
+    setText('sum-peak', `${peakPower.toFixed(1)} MW`);
+    setText('sum-worker', `${averageWorkerMs.toFixed(2)} ms`);
+    summary.classList.remove('hidden');
+  }
+
+  function showTelemetry(mission, quality) {
+    const { elapsed, stats, budget, buildings, scenario } = mission;
+    setText('stat-time', formatTime(elapsed));
+    setText('stat-power', `${stats.totalPowerMW.toFixed(1)} MW`);
+    setText('stat-burned', `${stats.burnedHa.toFixed(1)} ha (${stats.burnedPct.toFixed(1)}%)`);
+    setText('stat-worker', `${stats.physicsMs.toFixed(1)} ms`);
+    setText('stat-tiles', `${stats.activeTiles} / ${TILES_N * TILES_N}`);
+    setText('stat-fps', `${quality.fps} • ${quality.effective.toUpperCase()}`);
+    setText('mission-budget', budget === Infinity ? '∞ pkt' : `${Math.floor(budget)} pkt`);
+
+    if (scenario.duration) {
+      const survivors = buildings.filter(building => !building.destroyed).length;
+      setText('stat-buildings', `${survivors}/${buildings.length}`);
+      setText('stat-remaining', formatTime(Math.max(0, scenario.duration - elapsed)));
+      byId('mission-progress').style.width = `${Math.min(100, elapsed / scenario.duration * 100)}%`;
+    }
+  }
+
+  function showInspection(cell) {
+    setText('insp-tile', `Kafel [${cell.tx},${cell.tz}] • ${cell.active ? 'AKTYWNY' : 'ŚPI'}`);
+    setText('insp-tg', `${cell.tg.toFixed(0)}°C`);
+    setText('insp-tu', `${cell.tu.toFixed(0)}°C`);
+    setText('insp-tc', `${cell.tc.toFixed(0)}°C`);
+    setText('insp-m', `${(cell.mg * 100).toFixed(0)}%`);
+    setText('insp-f', `${(cell.fg * 100).toFixed(0)}% / ${(cell.fc * 100).toFixed(0)}%`);
+    setText('insp-w', `${(Math.hypot(cell.vx, cell.vz) * 3.6).toFixed(0)} km/h ↑${cell.wz.toFixed(1)}`);
+  }
+
+  function bind(handlers) {
+    document.querySelectorAll('.tool-btn').forEach(button => button.addEventListener('click', () => handlers.selectTool(button.dataset.tool)));
+    document.querySelectorAll('.view-btn').forEach(button => button.addEventListener('click', () => handlers.selectView(button.dataset.view)));
+    for (const slider of [windSpeed, windDir, humidity]) slider.addEventListener('input', handlers.updateWeather);
+
+    byId('btn-pause').addEventListener('click', handlers.togglePause);
+    byId('btn-speed').addEventListener('click', event => { event.currentTarget.textContent = `${handlers.cycleSpeed()}x`; });
+    byId('btn-audio').addEventListener('click', event => { event.currentTarget.textContent = handlers.toggleAudio() ? '🔊' : '🔇'; });
+    byId('btn-reset').addEventListener('click', handlers.resetMission);
+    byId('btn-menu').addEventListener('click', () => menu.classList.remove('hidden'));
+    byId('btn-close-menu').addEventListener('click', () => menu.classList.add('hidden'));
+    byId('btn-sum-retry').addEventListener('click', handlers.retryMission);
+    byId('btn-sum-menu').addEventListener('click', () => {
+      summary.classList.add('hidden');
+      menu.classList.remove('hidden');
+    });
+    for (const card of document.querySelectorAll('.mission-card')) {
+      card.addEventListener('click', () => handlers.chooseMission(card.dataset.mission));
+    }
+    byId('btn-lightning').addEventListener('click', handlers.triggerLightning);
+    byId('sel-quality').addEventListener('change', event => handlers.selectQuality(event.currentTarget.value));
+  }
+
+  return {
+    bind, showToast, readWeather, showWeather, showMission, showSummary, showTelemetry, showInspection, showWindShift,
+    setPaused: paused => setText('btn-pause', paused ? '▶' : '⏸'),
+    selectTool: tool => document.querySelectorAll('.tool-btn').forEach(button => button.classList.toggle('active', button.dataset.tool === tool)),
+    selectView: view => document.querySelectorAll('.view-btn').forEach(button => button.classList.toggle('active', button.dataset.view === view))
+  };
+}

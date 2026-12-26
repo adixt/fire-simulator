@@ -1,0 +1,8 @@
+@media (max-width: 960px) {
+  #left-panel, #right-panel {
+    width: 220px;
+  }
+  .telemetry-strip {
+    gap: 10px;
+  }
+}

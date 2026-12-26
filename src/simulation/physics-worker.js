@@ -1,0 +1,47 @@
+import { applyAction } from './actions.js';
+import { stepFire } from './fire.js';
+import { stepFluid } from './fluid.js';
+import { encodeSnapshot } from './snapshot.js';
+import { createState, inspectCell, measureBuildingTemperatures, updateEnvironment } from './state.js';
+
+let state;
+let epoch;
+
+self.onmessage = ({ data: message }) => {
+  if (message.type === 'init') {
+    epoch = message.epoch;
+    state = createState(message);
+    for (const { gx, gz, r } of message.initialFires) {
+      applyAction(state, { action: 'ignite', gx, gz, radius: r, strength: 1 });
+    }
+    self.postMessage({ type: 'ready', epoch });
+    return;
+  }
+
+  if (!state || message.epoch !== epoch) return;
+
+  if (message.type === 'env') {
+    updateEnvironment(state, message);
+  } else if (message.type === 'inspect') {
+    self.postMessage({ type: 'inspectResult', epoch, data: inspectCell(state, message.gx, message.gz) });
+  } else if (message.type === 'step') {
+    updateSimulation(message);
+  }
+};
+
+function updateSimulation({ dt, actions, buildingCells, stateBuf, crownBuf, windBuf, tileBuf }) {
+  for (const action of actions) applyAction(state, action);
+
+  const start = performance.now();
+  stepFluid(state, dt);
+  const fire = stepFire(state, dt);
+  const buffers = { stateBuf, crownBuf, windBuf, tileBuf };
+  const burned = encodeSnapshot(state, buffers);
+  const stats = { ...fire, ...burned, physicsMs: performance.now() - start };
+  const buildingTemps = measureBuildingTemperatures(state, buildingCells);
+
+  self.postMessage(
+    { type: 'snapshot', epoch, stats, buildingTemps, ...buffers },
+    [stateBuf, crownBuf, windBuf, tileBuf]
+  );
+}
