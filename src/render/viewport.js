@@ -93,6 +93,6 @@ export function createViewport(canvas, uniforms) {
   return {
     scene, camera, updateCamera, centerCamera, moveTarget, setQuality, setThermalView,
     setDaylight: (cycle, power) => setDaylight(cycle, power, thermalView),
-    render: () => composer.render()
+    render: () => (bloomPass.enabled ? composer.render() : renderer.render(scene, camera))
   };
 }

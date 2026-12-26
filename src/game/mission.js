@@ -17,8 +17,10 @@ export function createMission() {
   let peakPower = 0;
   let averageWorkerMs = 0;
 
-  function start(id) {
-    scenario = MISSIONS[id] ?? MISSIONS.sandbox;
+  function start(idOrScenario) {
+    scenario = typeof idOrScenario === 'string'
+      ? (MISSIONS[idOrScenario] ?? MISSIONS.sandbox)
+      : (idOrScenario ?? MISSIONS.sandbox);
     buildings = scenario.buildings.map(building => ({ ...building, hp: 100, destroyed: false, threatened: false }));
     buildingCells = buildings.map(({ x, z }) => {
       const { gx, gz } = worldToGrid(x, z);

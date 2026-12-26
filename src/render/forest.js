@@ -4,17 +4,26 @@ import { worldToGrid } from '../world/coordinates.js';
 import { mulberry32 } from '../world/random.js';
 import { GLSL_UTILS } from './shaders.js';
 
+const treeBudget = level => (level === 'low' ? 3600 : level === 'medium' ? 5800 : 8600);
+
 export function createForest(scene, sharedUniforms, queueAction) {
   let trunkInstanced = null;
   let crownInstanced = null;
   let treeMeta = [];
   let fallingTrees = [];
 
+  function setQuality(effectiveQuality) {
+    if (!trunkInstanced || !crownInstanced) return;
+    const visible = Math.min(treeMeta.length, treeBudget(effectiveQuality));
+    trunkInstanced.count = visible;
+    crownInstanced.count = visible;
+  }
+
   function build(currentMission, worldData, sampleHeightWorld, effectiveQuality) {
     if (trunkInstanced) { scene.remove(trunkInstanced); trunkInstanced.geometry.dispose(); trunkInstanced.material.dispose(); }
     if (crownInstanced) { scene.remove(crownInstanced); crownInstanced.geometry.dispose(); crownInstanced.material.dispose(); }
 
-    const maxTrees = effectiveQuality === 'low' ? 3600 : (effectiveQuality === 'medium' ? 5800 : 8600);
+    const maxTrees = treeBudget(effectiveQuality);
     const rand = mulberry32(currentMission.seed + 444);
 
     treeMeta = [];
@@ -235,5 +244,5 @@ export function createForest(scene, sharedUniforms, queueAction) {
     }
   }
 
-  return { build, update, triggerTreeFall };
+  return { build, update, triggerTreeFall, setQuality };
 }
