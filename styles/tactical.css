@@ -1,0 +1,168 @@
+/* MINIMAP & TACTICAL CARDS */
+.minimap-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: 9px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: #0a111a;
+}
+
+#minimap-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: crosshair;
+  image-rendering: pixelated;
+}
+
+#wind-compass {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgba(8, 12, 18, 0.78);
+  border: 1px solid rgba(56, 217, 245, 0.5);
+  color: var(--cyan);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.info-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 9px 10px;
+}
+
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.budget-pill {
+  font-family: var(--font-mono);
+  background: rgba(56, 211, 159, 0.16);
+  color: var(--ok);
+  border: 1px solid rgba(56, 211, 159, 0.35);
+  padding: 2px 7px;
+  border-radius: 99px;
+  font-size: 11px;
+}
+
+.info-card p, .small-text {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.forecast-conditions {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+  font-size: 11px;
+}
+
+.forecast-conditions time {
+  color: var(--cyan);
+  font-family: var(--font-mono);
+}
+
+.terrain-legend {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.terrain-legend span::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 4px;
+  border-radius: 2px;
+  background: var(--terrain-color);
+}
+
+.terrain-legend .rock { --terrain-color: #9198aa; }
+.terrain-legend .scree { --terrain-color: #a5694a; }
+.terrain-legend .wetland { --terrain-color: #297769; }
+
+.unit-status {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 8px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.unit-status strong {
+  color: var(--text);
+  text-align: right;
+}
+
+#drop-report {
+  margin-top: 6px;
+}
+
+.progress-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  margin: 8px 0 4px;
+}
+
+.progress-bar {
+  height: 6px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+#mission-progress {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, var(--cyan), var(--ok));
+  transition: width 0.25s linear;
+}
+
+.tag-calm {
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(56, 217, 245, 0.15);
+  color: var(--cyan);
+}
+
+.mono-tag {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--cyan);
+}
+
+.inspector-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px 8px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.inspector-grid strong {
+  font-family: var(--font-mono);
+  color: var(--text);
+}

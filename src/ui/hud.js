@@ -1,12 +1,15 @@
 import { TILES_N } from '../config.js';
-import { FLIR_MAX, FLIR_STOPS, flirPosition } from '../render/flir-palette.js';
 import { VISIBLE_EMBER_HEAT } from '../simulation/hotspots.js';
 import { T_AMB } from '../simulation/temperature.js';
 import { TERRAIN_LABELS } from '../world/terrain-types.js';
 import { createAarView } from './aar-view.js';
+import { setupFlirLegend } from './flir-legend.js';
+import { compassDirection, formatTime } from './format.js';
+import { bindHudEvents } from './hud-bindings.js';
 
 const byId = id => document.getElementById(id);
 const setText = (id, value) => { byId(id).textContent = value; };
+
 const AIR_STATUS = {
   ready: 'Gotowy', approach: 'Dolot', drop: 'Nalot', turn: 'Nawrót nad rzekę',
   descend: 'Zniżanie', scoop: 'Pobór wody', climb: 'Wznoszenie'
@@ -15,28 +18,6 @@ const GROUND_STATUS = {
   idle: 'Gotowy', moving: 'Dojazd', working: 'Wykonuje trasę',
   blocked: 'Ogień na trasie', 'cut-off': 'Odcięty przez ogień'
 };
-
-function setupFlirLegend() {
-  const stops = FLIR_STOPS.map(({ color, temperature }) => `${color} ${flirPosition(temperature)}%`).join(', ');
-  const bar = byId('flir-colors');
-  bar.style.backgroundImage = `linear-gradient(to right, ${stops})`;
-  const linear = `linear-gradient(to right in srgb-linear, ${stops})`;
-  if (CSS.supports('background-image', linear)) bar.style.backgroundImage = linear;
-
-  const ticks = FLIR_STOPS.map(({ temperature }) => {
-    const label = document.createElement('span');
-    label.style.left = `${flirPosition(temperature)}%`;
-    label.textContent = temperature === FLIR_MAX ? `≥${temperature}` : String(temperature);
-    return label;
-  });
-  byId('flir-ticks').replaceChildren(...ticks);
-}
-
-function formatTime(seconds) {
-  const minutes = String(Math.floor(seconds / 60)).padStart(2, '0');
-  const remainder = String(Math.floor(seconds % 60)).padStart(2, '0');
-  return `${minutes}:${remainder}`;
-}
 
 export function createHud() {
   let toastTimer;
@@ -49,7 +30,7 @@ export function createHud() {
   const dropReport = byId('drop-report');
   const continueBtn = byId('btn-sum-continue');
   const aarView = createAarView();
-  setupFlirLegend();
+  setupFlirLegend(byId('flir-colors'), byId('flir-ticks'));
 
   function showToast(message) {
     toast.textContent = message;
@@ -62,19 +43,18 @@ export function createHud() {
     return { windSpeed: Number(windSpeed.value), windDir: Number(windDir.value), rh: Number(humidity.value) };
   }
 
-  function showWeather({ windSpeed, windDir, rh }) {
-    setText('val-wind-speed', `${windSpeed} km/h`);
-    setText('val-wind-dir', `${windDir}°`);
-    setText('val-rh', `${rh}%`);
+  function showWeather(weather) {
+    setText('val-wind-speed', `${weather.windSpeed} km/h`);
+    setText('val-wind-dir', `${weather.windDir}°`);
+    setText('val-rh', `${weather.rh}%`);
   }
 
-  function showDayCycle({ time, phase, weather: { windSpeed, windDir, rh } }) {
-    const directions = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+  function showDayCycle({ time, phase, weather }) {
     setText('day-clock', time);
     setText('day-phase', phase);
-    setText('current-rh', `${Math.round(rh)}%`);
-    setText('stat-wind', `${Math.round(windSpeed)} km/h → ${directions[Math.round(windDir / 45) % 8]}`);
-    byId('wind-compass').style.transform = `rotate(${windDir}deg)`;
+    setText('current-rh', `${Math.round(weather.rh)}%`);
+    setText('stat-wind', `${Math.round(weather.windSpeed)} km/h → ${compassDirection(weather.windDir)}`);
+    byId('wind-compass').style.transform = `rotate(${weather.windDir}deg)`;
   }
 
   function showDropReport(evaporated) {
@@ -103,8 +83,7 @@ export function createHud() {
     dropReport.classList.add('hidden');
     byId('mission-progress-wrap').classList.toggle('hidden', scenario.duration === 0);
     menu.classList.add('hidden');
-    summary.classList.add('hidden');
-    aarView.stop();
+    hideSummary();
   }
 
   function showSummary(
@@ -169,50 +148,17 @@ export function createHud() {
     }
   }
 
-  function bind(handlers) {
-    document.querySelectorAll('.tool-btn').forEach(button => button.addEventListener('click', () => handlers.selectTool(button.dataset.tool)));
-    document.querySelectorAll('.view-btn').forEach(button => button.addEventListener('click', () => handlers.selectView(button.dataset.view)));
-    for (const slider of [windSpeed, windDir, humidity]) slider.addEventListener('input', handlers.updateWeather);
-
-    byId('btn-pause').addEventListener('click', handlers.togglePause);
-    byId('btn-speed').addEventListener('click', event => { event.currentTarget.textContent = `${handlers.cycleSpeed()}x`; });
-    byId('btn-audio').addEventListener('click', event => {
-      const enabled = handlers.toggleAudio();
-      event.currentTarget.textContent = enabled ? '🔊' : '🔇';
-      event.currentTarget.setAttribute('aria-pressed', String(enabled));
-    });
-    byId('sl-volume').addEventListener('input', event => {
-      const volume = Number(event.currentTarget.value);
-      setText('val-volume', `${volume}%`);
-      handlers.setVolume(volume / 100);
-    });
-    byId('btn-reset').addEventListener('click', handlers.resetMission);
-    byId('btn-aar').addEventListener('click', handlers.openAar);
-    byId('btn-share').addEventListener('click', handlers.shareScenario);
-    byId('btn-import-dem').addEventListener('click', () => byId('input-dem').click());
-    byId('btn-menu').addEventListener('click', () => menu.classList.remove('hidden'));
-    byId('btn-close-menu').addEventListener('click', () => menu.classList.add('hidden'));
-    continueBtn.addEventListener('click', () => {
-      hideSummary();
-      handlers.continueMission();
-    });
-    byId('btn-sum-retry').addEventListener('click', () => {
-      aarView.stop();
-      handlers.retryMission();
-    });
-    byId('btn-sum-menu').addEventListener('click', () => {
-      hideSummary();
-      menu.classList.remove('hidden');
-    });
-    for (const card of document.querySelectorAll('.mission-card')) {
-      card.addEventListener('click', () => handlers.chooseMission(card.dataset.mission));
-    }
-    byId('btn-lightning').addEventListener('click', handlers.triggerLightning);
-    byId('sel-quality').addEventListener('change', event => handlers.selectQuality(event.currentTarget.value));
-  }
-
   return {
-    bind, showToast, readWeather, showWeather, showDayCycle, showDropReport,
+    bind: handlers => bindHudEvents({
+      weatherInputs: [windSpeed, windDir, humidity],
+      menu,
+      continueBtn,
+      handlers,
+      setText,
+      hideSummary,
+      stopAar: () => aarView.stop()
+    }),
+    showToast, readWeather, showWeather, showDayCycle, showDropReport,
     showMission, showSummary, hideSummary, showTelemetry, showInspection, showWindShift, showUnits,
     setPaused: paused => setText('btn-pause', paused ? '▶' : '⏸'),
     selectTool: tool => document.querySelectorAll('.tool-btn').forEach(button => button.classList.toggle('active', button.dataset.tool === tool)),

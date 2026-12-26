@@ -1,5 +1,8 @@
 @import url("./styles/base.css");
 @import url("./styles/topbar.css");
 @import url("./styles/side-panels.css");
+@import url("./styles/tools.css");
+@import url("./styles/tactical.css");
 @import url("./styles/overlays.css");
+@import url("./styles/aar-modal.css");
 @import url("./styles/responsive.css");

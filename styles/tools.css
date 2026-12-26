@@ -1,0 +1,94 @@
+/* TOOLS */
+.tool-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tool-btn {
+  display: grid;
+  grid-template-columns: 20px 1fr auto;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 8px;
+  text-align: left;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.tool-btn.active {
+  background: rgba(255, 107, 43, 0.2);
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px rgba(255, 107, 43, 0.35);
+}
+
+.tool-btn .key {
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.1);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.tool-name {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.tool-cost {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--warn);
+}
+
+.view-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.view-btn {
+  padding: 7px 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.view-btn.active {
+  background: rgba(56, 217, 245, 0.22);
+  border-color: var(--cyan);
+  color: #d6f8ff;
+}
+
+.flir-legend {
+  margin-top: 10px;
+  font-size: 11px;
+}
+
+.flir-legend p {
+  margin-bottom: 5px;
+  color: var(--muted);
+}
+
+.flir-colors {
+  height: 9px;
+  border-radius: 4px;
+}
+
+.flir-ticks {
+  position: relative;
+  height: 16px;
+  margin-top: 4px;
+  font: 10px var(--font-mono);
+}
+
+.flir-ticks span {
+  position: absolute;
+  transform: translateX(-50%);
+}
+
+.flir-ticks span:first-child { transform: none; }
+.flir-ticks span:last-child { transform: translateX(-100%); }
