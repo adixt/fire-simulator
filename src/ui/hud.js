@@ -86,6 +86,8 @@ export function createHud() {
     setText('mission-desc', scenario.desc);
     setText('forecast-event', 'Stabilnie');
     setText('forecast-text', 'Brak gwałtownych zmian wiatru.');
+    setText('insp-tile', 'Kafel —');
+    for (const field of ['tg', 'tu', 'tc', 'embers', 'm', 'f', 'w']) setText(`insp-${field}`, '—');
     dropReport.classList.add('hidden');
     byId('mission-progress-wrap').classList.toggle('hidden', scenario.duration === 0);
     menu.classList.add('hidden');

@@ -7,7 +7,9 @@ test('the Pages artifact runs the simulator, air drops and alerts from the proje
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => {
-    if (message.type() === 'error') errors.push(message.text());
+    if (message.type() === 'error' && !message.location().url.endsWith('/favicon.ico')) {
+      errors.push(message.text());
+    }
   });
   const toast = page.locator('#toast');
 
