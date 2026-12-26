@@ -59,6 +59,8 @@
     <div class="top-actions">
       <button id="btn-pause" class="btn-icon" title="Pauza (Spacja)">⏸</button>
       <button id="btn-speed" class="btn-small" title="Prędkość symulacji">1x</button>
+      <button id="btn-aar" class="btn-icon" title="Raport po akcji (AAR)" aria-label="Raport AAR">📊</button>
+      <button id="btn-share" class="btn-icon" title="Kopiuj link do scenariusza" aria-label="Udostępnij scenariusz">🔗</button>
       <button id="btn-audio" class="btn-icon" title="Dźwięk Web Audio" aria-label="Dźwięk" aria-pressed="false">🔇</button>
       <button id="btn-reset" class="btn-icon" title="Restart scenariusza">↺</button>
       <button id="btn-menu" class="btn-small accent">MISJE</button>
@@ -141,6 +143,8 @@
       </select>
     </div>
     <button id="btn-lightning" class="btn-action">⚡ Wywołaj piorun</button>
+    <button id="btn-import-dem" class="btn-action">🗺️ Importuj mapę PNG (DEM)</button>
+    <input id="input-dem" type="file" accept="image/png,image/*" class="hidden" />
     <div class="divider"></div>
     <div class="section-title">DŹWIĘK</div>
     <div class="control-row">
@@ -220,6 +224,14 @@
   <!-- KOMUNIKAT RADIOWY -->
   <div id="toast" class="toast hidden"></div>
 
+  <!-- NAKŁADKA DRAG & DROP MAPY DEM -->
+  <div id="dem-drop-overlay" class="dem-drop-overlay hidden">
+    <div class="dem-drop-card">
+      <strong>Upuść mapę wysokości PNG (DEM)</strong>
+      <p>Obraz w skali szarości zostanie zamieniony na teren 3D i las 224×224.</p>
+    </div>
+  </div>
+
   <!-- MODAL WYBORU MISJI -->
   <div id="menu-modal" class="modal-backdrop">
     <div class="modal-card">
@@ -289,7 +301,7 @@
     </div>
   </div>
 
-  <!-- MODAL PODSUMOWANIA MISJI -->
+  <!-- MODAL PODSUMOWANIA MISJI (AAR) -->
   <div id="summary-modal" class="modal-backdrop hidden">
     <div class="modal-card summary-card">
       <div class="grade-circle" id="sum-grade">A</div>
@@ -299,9 +311,26 @@
         <div><span>Spalony obszar</span><strong id="sum-burned">0%</strong></div>
         <div><span>Ocalałe obiekty</span><strong id="sum-buildings">—</strong></div>
         <div><span>Szczytowa moc</span><strong id="sum-peak">0 MW</strong></div>
+        <div><span>Szczyt. tempo</span><strong id="sum-spread">0.0 ha/min</strong></div>
         <div><span>Śr. krok Workera</span><strong id="sum-worker">0 ms</strong></div>
       </div>
+      <div class="aar-grid">
+        <div class="aar-panel">
+          <div class="section-title">MOC POŻARU I TEMPO ROZPRZESTRZENIANIA</div>
+          <canvas id="aar-chart" width="420" height="210"></canvas>
+        </div>
+        <div class="aar-panel">
+          <div class="section-title">TIMELAPSE 2D <span id="aar-time" class="mono-tag">00:00</span></div>
+          <canvas id="aar-timelapse" width="224" height="224"></canvas>
+          <div class="aar-controls">
+            <button id="btn-aar-play" class="btn-icon" title="Odtwórz / pauza timelapse">▶</button>
+            <input id="sl-aar-frame" type="range" min="0" max="0" step="1" value="0" />
+            <button id="btn-aar-speed" class="btn-small" title="Prędkość odtwarzania">8x</button>
+          </div>
+        </div>
+      </div>
       <div class="summary-actions">
+        <button id="btn-sum-continue" class="btn-small hidden">Kontynuuj</button>
         <button id="btn-sum-retry" class="btn-primary">Powtórz misję</button>
         <button id="btn-sum-menu" class="btn-small">Wybór misji</button>
       </div>

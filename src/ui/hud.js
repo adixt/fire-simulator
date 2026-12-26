@@ -3,6 +3,7 @@ import { FLIR_MAX, FLIR_STOPS, flirPosition } from '../render/flir-palette.js';
 import { VISIBLE_EMBER_HEAT } from '../simulation/hotspots.js';
 import { T_AMB } from '../simulation/temperature.js';
 import { TERRAIN_LABELS } from '../world/terrain-types.js';
+import { createAarView } from './aar-view.js';
 
 const byId = id => document.getElementById(id);
 const setText = (id, value) => { byId(id).textContent = value; };
@@ -46,6 +47,8 @@ export function createHud() {
   const menu = byId('menu-modal');
   const summary = byId('summary-modal');
   const dropReport = byId('drop-report');
+  const continueBtn = byId('btn-sum-continue');
+  const aarView = createAarView();
   setupFlirLegend();
 
   function showToast(message) {
@@ -101,17 +104,30 @@ export function createHud() {
     byId('mission-progress-wrap').classList.toggle('hidden', scenario.duration === 0);
     menu.classList.add('hidden');
     summary.classList.add('hidden');
+    aarView.stop();
   }
 
-  function showSummary({ won, reason, grade, survived, total, burned, burnedHa, peakPower, averageWorkerMs }) {
+  function showSummary(
+    { won, reason, grade, survived, total, burned, burnedHa, peakPower, averageWorkerMs },
+    aarSummary,
+    { canContinue = false } = {}
+  ) {
     setText('sum-grade', grade);
-    setText('sum-title', won ? 'Akcja zakończona sukcesem!' : 'Obrona przełamana');
+    setText('sum-title', won === null ? 'Raport z przebiegu akcji' : won ? 'Akcja zakończona sukcesem!' : 'Obrona przełamana');
     setText('sum-desc', reason);
     setText('sum-burned', `${burned.toFixed(1)}% (${burnedHa.toFixed(1)} ha)`);
     setText('sum-buildings', total ? `${survived} / ${total}` : '—');
-    setText('sum-peak', `${peakPower.toFixed(1)} MW`);
+    setText('sum-peak', `${Math.max(peakPower, aarSummary?.peakPowerMW ?? 0).toFixed(1)} MW`);
+    setText('sum-spread', `${(aarSummary?.peakSpreadRateHaMin ?? 0).toFixed(1)} ha/min`);
     setText('sum-worker', `${averageWorkerMs.toFixed(2)} ms`);
+    continueBtn.classList.toggle('hidden', !canContinue);
     summary.classList.remove('hidden');
+    aarView.show(aarSummary);
+  }
+
+  function hideSummary() {
+    summary.classList.add('hidden');
+    aarView.stop();
   }
 
   function showTelemetry(mission, quality) {
@@ -171,11 +187,21 @@ export function createHud() {
       handlers.setVolume(volume / 100);
     });
     byId('btn-reset').addEventListener('click', handlers.resetMission);
+    byId('btn-aar').addEventListener('click', handlers.openAar);
+    byId('btn-share').addEventListener('click', handlers.shareScenario);
+    byId('btn-import-dem').addEventListener('click', () => byId('input-dem').click());
     byId('btn-menu').addEventListener('click', () => menu.classList.remove('hidden'));
     byId('btn-close-menu').addEventListener('click', () => menu.classList.add('hidden'));
-    byId('btn-sum-retry').addEventListener('click', handlers.retryMission);
+    continueBtn.addEventListener('click', () => {
+      hideSummary();
+      handlers.continueMission();
+    });
+    byId('btn-sum-retry').addEventListener('click', () => {
+      aarView.stop();
+      handlers.retryMission();
+    });
     byId('btn-sum-menu').addEventListener('click', () => {
-      summary.classList.add('hidden');
+      hideSummary();
       menu.classList.remove('hidden');
     });
     for (const card of document.querySelectorAll('.mission-card')) {
@@ -187,7 +213,7 @@ export function createHud() {
 
   return {
     bind, showToast, readWeather, showWeather, showDayCycle, showDropReport,
-    showMission, showSummary, showTelemetry, showInspection, showWindShift, showUnits,
+    showMission, showSummary, hideSummary, showTelemetry, showInspection, showWindShift, showUnits,
     setPaused: paused => setText('btn-pause', paused ? '▶' : '⏸'),
     selectTool: tool => document.querySelectorAll('.tool-btn').forEach(button => button.classList.toggle('active', button.dataset.tool === tool)),
     selectView(view) {

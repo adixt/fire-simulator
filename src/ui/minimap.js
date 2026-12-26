@@ -1,4 +1,5 @@
 import { GRID_N, HALF_WORLD, TILE_SIZE, TILES_N, WORLD_SIZE } from '../config.js';
+import { TIMELAPSE_SIZE } from '../game/aar-recorder.js';
 import { worldToGrid } from '../world/coordinates.js';
 import { ROCK, SCREE, WETLAND } from '../world/terrain-types.js';
 import { GROUND_TOOLS } from '../game/ground-route.js';
@@ -6,6 +7,8 @@ import { GROUND_TOOLS } from '../game/ground-route.js';
 export function createMinimap(miniCanvas, { onNavigate }) {
   const miniCtx = miniCanvas.getContext('2d');
   const miniImg = miniCtx.createImageData(GRID_N, GRID_N);
+  let captureCanvas;
+  let captureCtx;
 
   function draw(worldData, { stateData, crownData, tileMaskData }, buildingStates, viewMode, units) {
     if (!worldData) return;
@@ -87,5 +90,17 @@ export function createMinimap(miniCanvas, { onNavigate }) {
     onNavigate(wx, wz);
   });
 
-  return { draw };
+  function captureFrame() {
+    if (!captureCanvas) {
+      captureCanvas = document.createElement('canvas');
+      captureCanvas.width = TIMELAPSE_SIZE;
+      captureCanvas.height = TIMELAPSE_SIZE;
+      captureCtx = captureCanvas.getContext('2d');
+    }
+    captureCtx.drawImage(miniCanvas, 0, 0, TIMELAPSE_SIZE, TIMELAPSE_SIZE);
+    const data = captureCtx.getImageData(0, 0, TIMELAPSE_SIZE, TIMELAPSE_SIZE).data;
+    return { width: TIMELAPSE_SIZE, height: TIMELAPSE_SIZE, data: new Uint8ClampedArray(data) };
+  }
+
+  return { draw, captureFrame };
 }

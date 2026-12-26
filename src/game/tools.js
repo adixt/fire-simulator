@@ -13,7 +13,9 @@ export function createTools({ spend, queue, inspect, spawnAircraft, canDispatchA
   function airDrop(type, point, end) {
     const route = createDropRoute(point, end);
     if (canDispatchAircraft && !canDispatchAircraft(type, route)) {
-      showToast('✈️ Canadair jest w trakcie nalotu lub poboru wody.');
+      showToast(type === 'water'
+        ? '✈️ Brak dostępnego Canadaira lub pasa wodnego do poboru.'
+        : '✈️ Samolot jest aktualnie niedostępny.');
       return;
     }
     if (!charge(TOOL_COSTS[type])) return;

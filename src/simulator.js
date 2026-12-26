@@ -1,8 +1,11 @@
 import { GRID_N } from './config.js';
 import { AudioEngine } from './audio/engine.js';
+import { createAarRecorder } from './game/aar-recorder.js';
 import { sampleDayCycle } from './game/day-cycle.js';
 import { createGroundFleet } from './game/ground-fleet.js';
 import { createMission } from './game/mission.js';
+import { applyScenarioOverrides, buildScenarioUrl, parseScenarioParams } from './game/scenario-url.js';
+import { MISSIONS } from './game/scenarios.js';
 import { createLightning, createStorm } from './game/storm.js';
 import { createTools } from './game/tools.js';
 import { createAircraft } from './render/aircraft.js';
@@ -21,11 +24,13 @@ import { createViewport } from './render/viewport.js';
 import { createWindArrows } from './render/wind-arrows.js';
 import { createWorkerClient } from './simulation/worker-client.js';
 import { T_AMB, SURFACE_TEMPERATURE_SPAN, CROWN_TEMPERATURE_SPAN } from './simulation/temperature.js';
+import { bindDemDrop } from './ui/dem-drop.js';
 import { createHud } from './ui/hud.js';
 import { bindMapInput } from './ui/map-input.js';
 import { createMinimap } from './ui/minimap.js';
 import { sampleHeightWorld, worldToGrid } from './world/coordinates.js';
 import { generateWorldData } from './world/generate.js';
+import { createDemScenario } from './world/heightmap-import.js';
 import { findRiverLanes, nearestRiverLane } from './world/river-lanes.js';
 import { RIVER, ROAD } from './world/terrain-types.js';
 
@@ -42,8 +47,11 @@ export function startSimulator(canvas, minimapCanvas) {
   let day;
   let riverLanes;
   let cruiseAltitude;
+  let currentScenarioConfig = MISSIONS.sandbox;
+  let resumeAfterAar = false;
 
   const mission = createMission();
+  const aarRecorder = createAarRecorder();
   const hud = createHud();
   const audio = new AudioEngine();
   const playTone = audio.playTone.bind(audio);
@@ -55,7 +63,6 @@ export function startSimulator(canvas, minimapCanvas) {
   const textures = createSimulationTextures(worker.initialBuffers);
   const { uniforms } = textures;
   const viewport = createViewport(canvas, uniforms);
-  const quality = createQualityController(viewport.setQuality);
   const { scene, camera } = viewport;
   const sampleHeight = (x, z) => sampleHeightWorld(world, x, z);
   const terrain = createTerrain(scene, uniforms);
@@ -64,6 +71,10 @@ export function startSimulator(canvas, minimapCanvas) {
   const groundVehicles = createGroundVehicles(scene, sampleHeight);
   const lightning = createLightningEffect(scene, sampleHeight);
   const forest = createForest(scene, uniforms, worker.queue);
+  const quality = createQualityController(level => {
+    viewport.setQuality(level);
+    forest.setQuality(level);
+  });
   const buildings = createBuildings(scene);
   const flames = createFlames(scene, uniforms);
   const particles = createParticles(scene, worker.queue);
@@ -116,15 +127,62 @@ export function startSimulator(canvas, minimapCanvas) {
     },
     toggleAudio: () => audio.toggle(),
     setVolume: volume => audio.setVolume(volume),
-    resetMission: () => startMission(mission.scenario.id),
-    retryMission: () => chooseMission(mission.scenario.id),
+    resetMission: () => startScenario(currentScenarioConfig),
+    retryMission: () => chooseScenario(currentScenarioConfig),
     chooseMission,
+    openAar() {
+      resumeAfterAar = !paused && !mission.finished;
+      setPaused(true);
+      aarRecorder.finalize(mission.elapsed, mission.stats, minimap.captureFrame);
+      const survived = mission.buildings.filter(b => !b.destroyed).length;
+      const total = mission.buildings.length;
+      const burned = mission.stats.burnedPct;
+      hud.showSummary({
+        won: null,
+        grade: mission.scenario.duration ? '…' : '★',
+        reason: 'Podgląd przebiegu pożaru i tempa rozprzestrzeniania.',
+        survived,
+        total,
+        burned,
+        burnedHa: mission.stats.burnedHa,
+        peakPower: mission.stats.totalPowerMW,
+        averageWorkerMs: mission.stats.physicsMs
+      }, aarRecorder.summarize(), { canContinue: !mission.finished });
+    },
+    continueMission() {
+      if (resumeAfterAar) setPaused(false);
+      resumeAfterAar = false;
+    },
+    shareScenario() {
+      const url = buildScenarioUrl(window.location.href, mission.scenario, baseWeather);
+      try {
+        window.history.replaceState(null, '', url);
+      } catch { /* ignore history restrictions */ }
+      if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(url).then(
+          () => hud.showToast('🔗 Link do scenariusza skopiowany do schowka!'),
+          () => hud.showToast('🔗 Zaktualizowano link scenariusza w pasku adresu.')
+        );
+      } else {
+        hud.showToast('🔗 Zaktualizowano link scenariusza w pasku adresu.');
+      }
+    },
     triggerLightning() {
       strikeLightning(createLightning(24));
       hud.showToast('⚡ Uderzenie pioruna w lesie!');
       playTone(140, 38, 0.9, 'sawtooth', 0.2);
     },
     selectQuality: quality.select
+  });
+
+  bindDemDrop({
+    overlay: document.getElementById('dem-drop-overlay'),
+    input: document.getElementById('input-dem'),
+    onImport(dem) {
+      const scenario = createDemScenario(MISSIONS.sandbox, dem);
+      chooseScenario(scenario);
+    },
+    onError: hud.showToast
   });
 
   function drawMinimap() {
@@ -172,6 +230,7 @@ export function startSimulator(canvas, minimapCanvas) {
     }
     flames.update(textures, sampleHeight, quality.effective);
     drawMinimap();
+    aarRecorder.record(mission.elapsed, mission.stats, minimap.captureFrame);
   }
 
   function selectTool(tool) {
@@ -208,13 +267,28 @@ export function startSimulator(canvas, minimapCanvas) {
     worker.setEnvironment(day.weather);
   }
 
-  function chooseMission(id) {
+  function chooseScenario(scenarioConfig) {
     setPaused(false);
-    startMission(id);
+    startScenario(scenarioConfig);
   }
 
-  function startMission(id) {
-    const scenario = mission.start(id);
+  function chooseMission(id) {
+    const base = MISSIONS[id] ?? MISSIONS.sandbox;
+    try {
+      const url = new URL(window.location.href);
+      if (url.search) {
+        url.search = '';
+        window.history.replaceState(null, '', url.toString());
+      }
+    } catch { /* ignore history restrictions */ }
+    chooseScenario(base);
+  }
+
+  function startScenario(scenarioConfig) {
+    currentScenarioConfig = scenarioConfig ?? MISSIONS.sandbox;
+    const scenario = mission.start(currentScenarioConfig);
+    resumeAfterAar = false;
+    aarRecorder.reset();
     cancelGesture();
     storm.reset();
     aircraft.clear();
@@ -232,6 +306,7 @@ export function startSimulator(canvas, minimapCanvas) {
     forest.build(scenario, world, sampleHeight, quality.effective);
     buildings.build(scenario.buildings, sampleHeight);
     drawMinimap();
+    aarRecorder.record(0, mission.stats, minimap.captureFrame);
 
     hud.showMission(scenario);
     baseWeather = hud.readWeather();
@@ -247,7 +322,8 @@ export function startSimulator(canvas, minimapCanvas) {
 
   function animate(now) {
     requestAnimationFrame(animate);
-    const rawDt = Math.min(0.05, (now - previousTime) * 0.001);
+    const frameDt = Math.max(0, (now - previousTime) * 0.001);
+    const rawDt = Math.min(0.05, frameDt);
     previousTime = now;
     viewport.updateCamera(rawDt, keysHeld);
     buildings.updateAlerts(mission.buildings, now);
@@ -272,11 +348,12 @@ export function startSimulator(canvas, minimapCanvas) {
       const result = mission.evaluate();
       if (result) {
         setPaused(true);
-        hud.showSummary(result);
+        aarRecorder.finalize(mission.elapsed, mission.stats, minimap.captureFrame);
+        hud.showSummary(result, aarRecorder.summarize(), { canContinue: false });
       }
     }
 
-    if (quality.tick(rawDt)) {
+    if (quality.tick(Math.min(5, frameDt))) {
       hud.showDayCycle(day);
       hud.showTelemetry(mission, quality);
       hud.showUnits(aircraft.waterStatus, groundFleet.units);
@@ -284,7 +361,11 @@ export function startSimulator(canvas, minimapCanvas) {
     viewport.render();
   }
 
-  startMission('sandbox');
+  const initialParams = parseScenarioParams(window.location.search);
+  const initialScenario = initialParams.hasParams
+    ? applyScenarioOverrides(MISSIONS[initialParams.id], initialParams.overrides)
+    : MISSIONS.sandbox;
+  startScenario(initialScenario);
   previousTime = performance.now();
   requestAnimationFrame(animate);
 }
