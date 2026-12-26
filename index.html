@@ -96,8 +96,13 @@
         <span class="tool-name">🚒 Wóz gaśniczy</span>
         <span class="tool-cost" data-cost="truck">od 40 pkt</span>
       </button>
-      <button class="tool-btn" data-tool="inspect">
+      <button class="tool-btn" data-tool="heli" title="Kliknij punkt: precyzyjny zrzut wody z zawisu (mniejsze parowanie). Śmigłowiec nabiera wodę z rzeki lub zbiornika ppoż.">
         <span class="key">6</span>
+        <span class="tool-name">🚁 Śmigłowiec Bambi</span>
+        <span class="tool-cost" data-cost="heli">90 pkt</span>
+      </button>
+      <button class="tool-btn" data-tool="inspect">
+        <span class="key">7</span>
         <span class="tool-name">🔍 Inspektor fizyki</span>
         <span class="tool-cost">Podgląd</span>
       </button>
@@ -192,6 +197,7 @@
       <div class="unit-status">
         <span>Canadair</span><strong id="unit-canadair">Gotowy</strong>
         <span id="label-retardant" class="hidden">Phos-Chek</span><strong id="unit-retardant" class="hidden">—</strong>
+        <span id="label-heli" class="hidden">Śmigłowiec</span><strong id="unit-heli" class="hidden">—</strong>
         <span>Buldożer</span><strong id="unit-firebreak">Do dyspozycji</strong>
         <span>Wóz gaśniczy</span><strong id="unit-truck">Do dyspozycji</strong>
       </div>
@@ -231,6 +237,7 @@
 
   <!-- KOMUNIKAT RADIOWY -->
   <div id="toast" class="toast hidden"></div>
+  <div id="cursor-hint" class="cursor-hint hidden"></div>
 
   <!-- NAKŁADKA DRAG & DROP MAPY DEM -->
   <div id="dem-drop-overlay" class="dem-drop-overlay hidden">
@@ -258,7 +265,7 @@
           <p>Nieograniczony budżet, pełna kontrola pogody, inspekcja kafli CPU, kamera FLIR i testy ognia zaporowego.</p>
           <ul>
             <li>Teren: Górzysta dolina z rzeką</li>
-            <li>Flota: 3 buldożery • 4 wozy • 2 Canadairy • 2 Phos-Chek • 2 mosty</li>
+            <li>Flota: 3 buldożery • 4 wozy • 2 Canadairy • 2 Phos-Chek • 2 śmigłowce • 2 mosty</li>
             <li>Start: Brak ognia (dowolne podpalanie)</li>
           </ul>
           <button class="btn-primary">Uruchom Laboratorium</button>
@@ -270,7 +277,7 @@
           <p>Silny wiatr pcha pożar w stronę 6 zabudowań za rzeką. Żagwie potrafią przeskoczyć wodę — pilnuj przyczółka!</p>
           <ul>
             <li>Cel: Ocal min. 4/6 budynków przez 3 min</li>
-            <li>Flota: 2 buldożery • 3 wozy • 1 Canadair • 1 Phos-Chek • 1 most</li>
+            <li>Flota: 2 buldożery • 3 wozy • 1 Canadair • 1 Phos-Chek • 1 śmigłowiec • 1 most</li>
             <li>Budżet: 1200 pkt (+ pasywna regeneracja)</li>
           </ul>
           <button class="btn-primary">Rozpocznij Misję 1</button>
@@ -282,7 +289,7 @@
           <p>Ogień u podnóża stromego zbocza rozpędza się przez efekt kominowy. Wykorzystaj ogień zaporowy i retardant.</p>
           <ul>
             <li>Cel: Ocal tartak na szczycie przez 3 min</li>
-            <li>Flota: 2 buldożery • 2 wozy • 1 Canadair • 2 Phos-Chek • zbiornik ppoż.</li>
+            <li>Flota: 2 buldożery • 2 wozy • 1 Canadair • 2 Phos-Chek • 1 śmigłowiec • zbiornik ppoż.</li>
             <li>Budżet: 1100 pkt • Susza RH 16%</li>
           </ul>
           <button class="btn-primary">Rozpocznij Misję 2</button>
@@ -294,7 +301,7 @@
           <p>Cykliczne uderzenia piorunów i nagłe zmiany kierunku wiatru. Ogranicz obszar spalonego starodrzewu.</p>
           <ul>
             <li>Cel: Zachowaj &gt;65% lasu przez 3:30 min</li>
-            <li>Flota: 2 buldożery • 3 wozy • 2 Canadairy • 1 Phos-Chek • 2 mosty</li>
+            <li>Flota: 2 buldożery • 3 wozy • 2 Canadairy • 1 Phos-Chek • 1 śmigłowiec • 2 mosty</li>
             <li>Budżet: 1400 pkt • Dynamiczne pioruny</li>
           </ul>
           <button class="btn-primary">Rozpocznij Misję 3</button>
@@ -307,7 +314,8 @@
         <span><strong>PPM / Shift+LPM:</strong> Obrót kamery</span>
         <span><strong>Scroll:</strong> Zoom</span>
         <span><strong>WASD:</strong> Przesuwanie</span>
-        <span><strong>1–6:</strong> Narzędzia</span>
+        <span><strong>1–7:</strong> Narzędzia</span>
+        <span><strong>Esc:</strong> Odznacz</span>
         <span><strong>Spacja:</strong> Pauza</span>
       </div>
     </div>

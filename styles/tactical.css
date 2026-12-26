@@ -135,6 +135,12 @@
   border: 1px solid rgba(120, 155, 200, 0.14);
 }
 
+.fleet-row.selected {
+  border-color: var(--cyan);
+  background: rgba(56, 217, 245, 0.14);
+  box-shadow: 0 0 0 1px rgba(56, 217, 245, 0.25);
+}
+
 .fleet-focus {
   border: none;
   background: transparent;

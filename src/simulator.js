@@ -29,7 +29,7 @@ import { findRiverLanes } from './world/river-lanes.js';
 import { ROAD } from './world/terrain-types.js';
 
 const VIEW_MODES = { normal: 0, flir: 1, wind: 2, tiles: 3 };
-const DEFAULT_FLEET = { firebreak: 1, truck: 1, water: 1, retardant: Infinity };
+const DEFAULT_FLEET = { firebreak: 1, truck: 1, water: 1, retardant: Infinity, heli: 0 };
 
 function collectRiverBanks(world) {
   const banks = [];
@@ -56,6 +56,9 @@ export function startSimulator(canvas, minimapCanvas) {
   let timeScale = 1;
   let dayCycleEnabled = false;
   let dayCycleElapsed = 0;
+  let selectedUnitId = null;
+  let hoverTruckPoint = null;
+  let previewCache = { key: '', time: 0, approach: null, label: '', error: null };
   let currentScenarioConfig = MISSIONS.sandbox;
   let resumeAfterAar = false;
   let onSnapshot = () => {};
@@ -75,11 +78,17 @@ export function startSimulator(canvas, minimapCanvas) {
   const viewport = createViewport(canvas, uniforms);
   const sampleHeight = (x, z) => sampleHeightWorld(world, x, z);
   const sampleTerrain = (x, z) => sampleGround(world, textures, x, z);
+
+  function findWaterPoint(wx, wz) {
+    return findNearestWaterSource(wx, wz, riverBanks, mission.buildings, sampleTerrain);
+  }
+
   const layers = createSceneLayers({
     scene: viewport.scene, uniforms, queueAction: worker.queue, sampleHeight, playTone,
     getRiverLanes: () => riverLanes,
     getCruiseAltitude: () => cruiseAltitude,
-    getBridges: () => world?.bridges ?? []
+    getBridges: () => world?.bridges ?? [],
+    findWaterPoint
   });
   const quality = createQualityController(level => {
     viewport.setQuality(level);
@@ -120,10 +129,6 @@ export function startSimulator(canvas, minimapCanvas) {
     return bestTemp ?? bestEmber;
   }
 
-  function findWaterPoint(wx, wz) {
-    return findNearestWaterSource(wx, wz, riverBanks, mission.buildings, sampleTerrain);
-  }
-
   const groundFleet = createGroundFleet({
     sampleGround: sampleTerrain,
     queueAction: worker.queue,
@@ -145,7 +150,9 @@ export function startSimulator(canvas, minimapCanvas) {
     groundFleet.units,
     layers.aircraft.fleetStatus,
     groundFleet.getSummary(),
-    Boolean(mission.scenario.truckWaterTank)
+    Boolean(mission.scenario.truckWaterTank),
+    layers.helicopters.fleetStatus,
+    selectedUnitId
   );
 
   onSnapshot = createSnapshotHandler({
@@ -157,7 +164,10 @@ export function startSimulator(canvas, minimapCanvas) {
   const tools = createTools({
     spend: mission.spend, queue: worker.queue, inspect: worker.inspect,
     spawnAircraft: layers.aircraft.spawnAircraftDrop, canDispatchAircraft: layers.aircraft.canDispatch,
-    groundFleet, showToast: hud.showToast, getMaxDropLength
+    groundFleet, showToast: hud.showToast, getMaxDropLength,
+    dispatchHelicopter: layers.helicopters.dispatch,
+    canDispatchHelicopter: layers.helicopters.canDispatch,
+    getSelectedUnitId: () => selectedUnitId
   });
   const strikeLightning = action => {
     worker.queue(action);
@@ -175,12 +185,63 @@ export function startSimulator(canvas, minimapCanvas) {
       hud.showWeather(baseWeather);
     }
   });
+
+  function previewGroundOrder(tool, points) {
+    if (!tool || !points || !world) {
+      layers.unitOverlays.hideApproach();
+      previewCache.key = '';
+      return { valid: true, hint: '' };
+    }
+    const workCheck = validateWorkPath(tool, points, sampleTerrain);
+    if (!workCheck.ok) {
+      layers.unitOverlays.hideApproach();
+      return { valid: false, hint: workCheck.error };
+    }
+    let workLength = 0;
+    for (let i = 1; i < points.length; i++) {
+      workLength += Math.hypot(points[i].x - points[i - 1].x, points[i].z - points[i - 1].z);
+    }
+    const startCell = worldToGrid(points[0].x, points[0].z);
+    const key = `${tool}:${startCell.gx},${startCell.gz}:${selectedUnitId ?? ''}`;
+    const now = performance.now();
+    if (key !== previewCache.key || now - previewCache.time > 120) {
+      const plan = groundFleet.prepare(tool, [points[0]], selectedUnitId ? { preferredUnitId: selectedUnitId } : undefined);
+      previewCache = {
+        key,
+        time: now,
+        approach: plan.error || !plan.workStart ? null : plan.path.slice(0, plan.workStart + 1),
+        label: plan.label ?? '',
+        error: plan.error ?? null
+      };
+    }
+    if (previewCache.error) {
+      layers.unitOverlays.hideApproach();
+      return { valid: false, hint: previewCache.error };
+    }
+    if (previewCache.approach?.length >= 2) {
+      layers.unitOverlays.showApproach(previewCache.approach, tool);
+    } else {
+      layers.unitOverlays.hideApproach();
+    }
+    const baseCost = tool === 'firebreak' ? 60 : 40;
+    const cost = baseCost + 8 * Math.ceil(workLength / 5);
+    const prefix = previewCache.label ? `${previewCache.label} • ` : '';
+    return { valid: true, hint: `${prefix}${Math.round(workLength)} m • ${cost} pkt` };
+  }
+
   const { keysHeld, cancelGesture } = bindMapInput(canvas, {
     scene: viewport.scene, camera: viewport.camera, getTerrain: () => layers.terrain.mesh,
     getTool: () => activeTool, useTool: tools.use, airDrop: tools.airDrop, groundOrder: tools.groundOrder,
     dropPreview: layers.dropPreview, groundPreview: layers.groundPreview, selectTool, togglePause,
-    validateGroundPreview: (tool, points) => (world ? validateWorkPath(tool, points, sampleTerrain).ok : true),
-    getMaxDropLength
+    previewGroundOrder,
+    getMaxDropLength,
+    onCursorHint: hud.showCursorHint,
+    onHoverPoint: pt => { hoverTruckPoint = pt; },
+    onEscape: () => {
+      if (!selectedUnitId) return;
+      selectedUnitId = null;
+      refreshUnits();
+    }
   });
 
   function setPaused(value) {
@@ -190,6 +251,10 @@ export function startSimulator(canvas, minimapCanvas) {
   function togglePause() { setPaused(!paused); }
   function selectTool(tool) {
     if (tool !== activeTool) cancelGesture();
+    if (selectedUnitId && groundFleet.units.get(selectedUnitId)?.tool !== tool) {
+      selectedUnitId = null;
+      refreshUnits();
+    }
     activeTool = tool;
     hud.selectTool(tool);
   }
@@ -224,13 +289,24 @@ export function startSimulator(canvas, minimapCanvas) {
   function focusUnit(unitId) {
     const unit = groundFleet.units.get(unitId);
     if (!unit) return;
-    viewport.moveTarget(unit.x, sampleHeight(unit.x, unit.z), unit.z);
+    if (selectedUnitId === unitId) {
+      selectedUnitId = null;
+    } else {
+      selectedUnitId = unitId;
+      viewport.moveTarget(unit.x, sampleHeight(unit.x, unit.z), unit.z);
+      if (activeTool !== unit.tool) {
+        activeTool = unit.tool;
+        hud.selectTool(unit.tool);
+      }
+    }
+    refreshUnits();
   }
   function stopOrRecallUnit(unitId) {
     const unit = groundFleet.units.get(unitId);
     if (!unit) return;
     if (unit.status === 'idle') {
       groundFleet.recallUnit(unitId);
+      if (selectedUnitId === unitId) selectedUnitId = null;
       hud.showToast(`↩️ ${unit.label} wrócił do bazy.`);
     } else {
       groundFleet.cancelUnit(unitId);
@@ -248,6 +324,9 @@ export function startSimulator(canvas, minimapCanvas) {
     const scenario = mission.start(currentScenarioConfig);
     const limits = scenario.fleet ?? DEFAULT_FLEET;
     dayCycleElapsed = 0;
+    selectedUnitId = null;
+    hoverTruckPoint = null;
+    previewCache.key = '';
     resumeAfterAar = false;
     aarRecorder.reset();
     cancelGesture();
@@ -261,6 +340,7 @@ export function startSimulator(canvas, minimapCanvas) {
     });
     layers.clear();
     layers.aircraft.setLimits({ water: limits.water, retardant: limits.retardant });
+    layers.helicopters.setLimit(limits.heli ?? 0);
     textures.clear();
 
     world = generateWorldData(scenario);
@@ -353,6 +433,8 @@ export function startSimulator(canvas, minimapCanvas) {
         hud.showSummary(result, aarRecorder.summarize(), { canContinue: false });
       }
     }
+
+    layers.unitOverlays.update(groundFleet.units, selectedUnitId, hoverTruckPoint);
 
     if (quality.tick(Math.min(5, frameDt))) {
       hud.showDayCycle(day);

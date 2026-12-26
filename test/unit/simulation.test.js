@@ -136,6 +136,12 @@ test('aircraft water mostly evaporates in hot cells but reaches cold flanks and 
   assert.ok(hose.Tg[INDEX] < core.Tg[INDEX] / 2);
   assert.ok(core.emberHeat[INDEX] > 0);
   assert.equal(hose.emberHeat[INDEX], 0);
+
+  const heli = flatState();
+  heli.Tg.fill(850);
+  const heliVapor = applyAction(heli, { action: 'water', source: 'helicopter', ...CENTRE });
+  assert.ok(heliVapor.fraction > 0 && heliVapor.fraction < vapor.fraction);
+  assert.ok(heli.Tg[INDEX] < core.Tg[INDEX]);
 });
 
 test('burned trunks retain hidden heat, rekindle on wind return and can be mopped up with water', () => {
