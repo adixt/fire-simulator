@@ -112,12 +112,12 @@ export function createTerrain(scene, sharedUniforms) {
           col += glow;
 
           if (uViewMode == 3) {
-            float active = texture2D(uTileMaskTex, uv).r;
+            float tileActivity = texture2D(uTileMaskTex, uv).r;
             vec2 tileFrac = fract(uv * uTilesN);
             float border = step(0.955, max(tileFrac.x, tileFrac.y)) + step(min(tileFrac.x, tileFrac.y), 0.035);
-            vec3 tileCol = active > 0.5 ? vec3(0.1, 0.92, 1.0) : vec3(0.12, 0.16, 0.25);
-            col = mix(col, tileCol, active > 0.5 ? 0.34 : 0.12);
-            col = mix(col, active > 0.5 ? vec3(0.45, 1.0, 1.0) : vec3(0.35, 0.45, 0.6), clamp(border, 0.0, 1.0) * 0.55);
+            vec3 tileCol = tileActivity > 0.5 ? vec3(0.1, 0.92, 1.0) : vec3(0.12, 0.16, 0.25);
+            col = mix(col, tileCol, tileActivity > 0.5 ? 0.34 : 0.12);
+            col = mix(col, tileActivity > 0.5 ? vec3(0.45, 1.0, 1.0) : vec3(0.35, 0.45, 0.6), clamp(border, 0.0, 1.0) * 0.55);
           }
 
           gl_FragColor = vec4(col, 1.0);
