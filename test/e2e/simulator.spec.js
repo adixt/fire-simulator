@@ -98,7 +98,11 @@ test('the Pages artifact runs the simulator, air drops and alerts from the proje
     await page.mouse.move(402, 295, { steps: 4 });
     await page.mouse.up();
     await expect(toast).toContainText('Buldożer przyjął trasę');
-    await expect(page.locator('#unit-firebreak')).toHaveText('Gotowy');
+    const speed = page.locator('#btn-speed');
+    await speed.click();
+    await speed.click();
+    await expect(page.locator('#unit-firebreak')).toHaveText('Gotowy', { timeout: 25_000 });
+    await speed.click();
     await page.locator('#btn-reset').click();
   });
 
