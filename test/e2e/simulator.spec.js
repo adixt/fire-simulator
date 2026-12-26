@@ -1,7 +1,50 @@
+import { deflateSync } from 'node:zlib';
 import { expect, test } from '@playwright/test';
 import { GRID_N, HALF_WORLD, WORLD_SIZE } from '../../src/config.js';
 import { MISSIONS } from '../../src/game/scenarios.js';
 import { worldToGrid } from '../../src/world/coordinates.js';
+
+function crc32(buffer) {
+  let crc = 0xffffffff;
+  for (const byte of buffer) {
+    crc ^= byte;
+    for (let bit = 0; bit < 8; bit++) {
+      crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
+    }
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function pngChunk(type, data) {
+  const typeBytes = Buffer.from(type, 'ascii');
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(data.length, 0);
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(crc32(Buffer.concat([typeBytes, data])), 0);
+  return Buffer.concat([length, typeBytes, data, crc]);
+}
+
+function createGrayscalePng(width, height) {
+  const signature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr[8] = 8; // bit depth
+  ihdr[9] = 0; // grayscale
+  const raw = Buffer.alloc(height * (1 + width));
+  for (let y = 0; y < height; y++) {
+    raw[y * (1 + width)] = 0;
+    for (let x = 0; x < width; x++) {
+      raw[y * (1 + width) + 1 + x] = x < 2 ? 0 : Math.round((x / (width - 1)) * 255);
+    }
+  }
+  return Buffer.concat([
+    signature,
+    pngChunk('IHDR', ihdr),
+    pngChunk('IDAT', deflateSync(raw)),
+    pngChunk('IEND', Buffer.alloc(0))
+  ]);
+}
 
 test('the Pages artifact runs the simulator, air drops and alerts from the project URL', async ({ page, request }) => {
   const errors = [];
@@ -119,6 +162,58 @@ test('the Pages artifact runs the simulator, air drops and alerts from the proje
     await expect(page.locator('#stat-time')).toHaveText('00:00');
     await expect(page.locator('#day-clock')).toHaveText('10:00');
     await expect.poll(marker).toEqual([56, 245, 157, 255]);
+  });
+
+  expect(errors).toEqual([]);
+});
+
+test('Phase 4 supports URL scenario sharing, PNG DEM import and After-Action Review', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => {
+    if (message.type() === 'error' && !message.location().url.endsWith('/favicon.ico')) {
+      errors.push(message.text());
+    }
+  });
+  const toast = page.locator('#toast');
+
+  await test.step('load scenario parameters from URL and share link', async () => {
+    await page.goto('./?mission=sandbox&seed=4812&wind=24&rh=18');
+    await expect(toast).toContainText('Laboratorium Fizyczne');
+    await page.locator('#sel-quality').selectOption('low');
+    await expect(page.locator('#val-wind-speed')).toHaveText('24 km/h');
+    await expect(page.locator('#val-rh')).toHaveText('18%');
+    await page.locator('#btn-share').click();
+    await expect(page).toHaveURL(/seed=4812/);
+    await expect(page).toHaveURL(/wind=24/);
+    await expect(page).toHaveURL(/rh=18/);
+  });
+
+  await test.step('import a grayscale PNG heightmap (DEM)', async () => {
+    await page.locator('#input-dem').setInputFiles({
+      name: 'ridge-dem.png',
+      mimeType: 'image/png',
+      buffer: createGrayscalePng(16, 16)
+    });
+    await expect(toast).toContainText('Mapa DEM: ridge-dem');
+    await expect(page.locator('#mission-badge')).toHaveText('DEM PNG');
+    await expect(page.locator('#stat-worker')).not.toHaveText('0.0 ms');
+  });
+
+  await test.step('open After-Action Review chart and timelapse', async () => {
+    await page.locator('#btn-lightning').click();
+    await expect(page.locator('#stat-tiles')).not.toHaveText('0 / 196');
+    await page.locator('#btn-aar').click();
+    await expect(page.locator('#summary-modal')).toBeVisible();
+    await expect(page.locator('#aar-chart')).toBeVisible();
+    await expect(page.locator('#aar-timelapse')).toBeVisible();
+    await expect(page.locator('#sum-spread')).toContainText('ha/min');
+    const speedBtn = page.locator('#btn-aar-speed');
+    await expect(speedBtn).toHaveText('8x');
+    await speedBtn.click();
+    await expect(speedBtn).toHaveText('16x');
+    await page.locator('#btn-sum-continue').click();
+    await expect(page.locator('#summary-modal')).toBeHidden();
   });
 
   expect(errors).toEqual([]);

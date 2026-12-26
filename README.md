@@ -21,6 +21,12 @@ Trójwymiarowy symulator rozprzestrzeniania się pożarów lasu w przeglądarce.
 - **Buldożer i wóz gaśniczy** wykonują pracę w trakcie przejazdu po narysowanej trasie. Pierwsze zlecenie ustawia pojazd na jej początku. Do następnych zadań dojeżdża z miejsca postoju. Koszt zależy od długości pracy. Gdy ogień zamknie przejazd, pojazd czeka na ochłodzenie trasy.
 - **Skały, piargi i mokradła** tworzą niepalne strefy widoczne na minimapie. Rzeka i skały blokują przejazd. Piarg spowalnia oba pojazdy, a przez mokradło może przejechać tylko buldożer. Na stromym terenie oba pojazdy zwalniają.
 
+## Analiza po akcji, mapy DEM i linki do scenariuszy
+
+- **Raport po akcji (AAR):** po zakończeniu misji (lub po kliknięciu przycisku `📊` na górnym pasku) otwiera się okno z wykresem mocy pożaru (MW), tempa rozprzestrzeniania (ha/min) oraz odtwarzanym **timelapse 2D z minimapy** (prędkości `4x` / `8x` / `16x` i suwak klatek).
+- **Import map wysokości PNG (DEM):** przeciągnij obraz PNG w skali szarości na okno przeglądarki lub użyj przycisku **Importuj mapę PNG (DEM)** w lewym panelu, aby wygenerować teren 3D i las `224×224`.
+- **Udostępnianie przez URL:** przycisk `🔗` zapisuje aktualny scenariusz i pogodę w pasku adresu (np. `?mission=sandbox&seed=4812&wind=24&dir=90&rh=18`) i kopiuje link do schowka.
+
 ## Struktura plików
 
 | Ścieżka | Zawartość |

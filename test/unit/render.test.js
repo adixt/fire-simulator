@@ -71,6 +71,15 @@ test('automatic quality lowers rendering cost and respects manual overrides', ()
   assert.deepEqual(applied, ['low', 'medium', 'ultra']);
 });
 
+test('a single slow frame triggers telemetry update and lowers auto quality immediately', () => {
+  const applied = [];
+  const quality = createQualityController(level => applied.push(level));
+  assert.equal(quality.tick(2.1), true);
+  assert.equal(quality.effective, 'low');
+  assert.equal(quality.fps, 0);
+  assert.deepEqual(applied, ['low']);
+});
+
 test('daylight updates sun position, shader illumination and a warm night glow', () => {
   const scene = new Scene();
   scene.background = new Color();

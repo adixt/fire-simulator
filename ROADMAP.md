@@ -57,7 +57,7 @@ Podczas refaktoryzacji pod Web Workera część detali z wersji jednoplikowej Et
 * [x] **Nowe przeszkody terenowe:** niepalne wychodnie skalne, piargi i mokradła tworzące naturalne strefy taktyczne.
 
 ### Faza 4 — Analiza po akcji i funkcje społecznościowe (GitHub Pages)
-* [ ] **After-Action Review (AAR):** wykres mocy cieplnej pożaru (MW) w czasie, tempa rozprzestrzeniania (ha/min) oraz przyspieszony **timelapse 2D z minimapy** na ekranie podsumowania misji.
-* [ ] **Import własnych map wysokości PNG (Drag & Drop):** przeciągnięcie na okno przeglądarki dowolnego obrazka DEM w skali szarości generuje z niego teren 3D i las.
-* [ ] **Udostępnianie scenariuszy przez URL:** zapisywanie parametrów w linku (np. `?mission=sandbox&seed=4812&wind=24&rh=18`), co idealnie współgra ze statycznym hostingiem na GitHub Pages.
+* [x] **After-Action Review (AAR):** wykres mocy cieplnej pożaru (MW) w czasie, tempa rozprzestrzeniania (ha/min) oraz przyspieszony **timelapse 2D z minimapy** na ekranie podsumowania misji.
+* [x] **Import własnych map wysokości PNG (Drag & Drop):** przeciągnięcie na okno przeglądarki dowolnego obrazka DEM w skali szarości generuje z niego teren 3D i las.
+* [x] **Udostępnianie scenariuszy przez URL:** zapisywanie parametrów w linku (np. `?mission=sandbox&seed=4812&wind=24&rh=18`), co idealnie współgra ze statycznym hostingiem na GitHub Pages.
 * [ ] **Długoterminowo (GPU Compute):** przeniesienie solvera termodynamicznego i *Stable Fluids* na WebGPU Compute Shaders / WebGL2 Ping-Pong FBO, aby osiągnąć siatkę `512×512` i >100 000 cząsteczek dymu.
