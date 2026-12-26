@@ -6,22 +6,56 @@ import { holdingFlight, scoopFlightPoints, straightFlight, turningFlight } from 
 
 const FLIGHT_SPEED = 78;
 const SCOOP_SPEED = 37;
+export const RETARDANT_RELOAD_SECONDS = 18;
 
 export function createAircraft(scene, {
   queueAction, sampleHeightWorld, playTone, findLane = () => undefined,
-  cruiseHeight = () => 85, onScooping = () => {}
+  cruiseHeight = () => 85, onScooping = () => {}, onDropRelease = () => {}
 }) {
   const planes = [];
-  let canadair;
+  const canadairs = [];
+  const retardantReloads = [];
+  let limits = { water: 1, retardant: Infinity };
+
+  function setLimits({ water = 1, retardant = Infinity } = {}) {
+    limits = { water, retardant };
+  }
+
+  function flyingRetardantCount() {
+    let count = 0;
+    for (const plane of planes) {
+      if (plane.type === 'retardant') count++;
+    }
+    return count;
+  }
 
   function canDispatch(type, route) {
-    return type !== 'water' || ((!canadair || canadair.stage.name === 'ready') && Boolean(findLane(route.end)));
+    if (type === 'water') {
+      if (!findLane(route.end)) return false;
+      return canadairs.some(plane => plane.stage.name === 'ready') || canadairs.length < limits.water;
+    }
+    if (!Number.isFinite(limits.retardant)) return true;
+    return (flyingRetardantCount() + retardantReloads.length) < limits.retardant;
+  }
+
+  function pickReadyCanadair(start) {
+    let best = null;
+    let shortest = Infinity;
+    for (const plane of canadairs) {
+      if (plane.stage.name !== 'ready') continue;
+      const dist = (plane.mesh.position.x - start.x) ** 2 + (plane.mesh.position.z - start.z) ** 2;
+      if (dist < shortest) {
+        shortest = dist;
+        best = plane;
+      }
+    }
+    return best;
   }
 
   function spawnAircraftDrop(route, type) {
     if (!canDispatch(type, route)) return;
     const water = type === 'water';
-    const reusing = water && canadair;
+    const reusing = water ? pickReadyCanadair(route.start) : null;
     const plane = reusing || { mesh: buildAircraftModel(type), direction: new Vector3(), type };
     const approach = reusing ? 68 : 140;
     const direction = new Vector3(route.dirX, 0, route.dirZ);
@@ -35,11 +69,11 @@ export function createAircraft(scene, {
     } else {
       scene.add(plane.mesh);
       planes.push(plane);
+      if (water) canadairs.push(plane);
       plane.stage = drop;
     }
     if (water) {
       plane.lane = findLane(route.end);
-      canadair = plane;
     }
     pose(plane);
     playTone(170, 95, 1.4, 'sawtooth', 0.09);
@@ -79,6 +113,7 @@ export function createAircraft(scene, {
       const z = end ? route.end.z : route.start.z + route.dirZ * distance;
       const { gx, gz } = worldToGrid(x, z);
       queueAction({ action: type, source: 'aircraft', gx, gz, radius: 9, strength: 1 });
+      onDropRelease(plane.mesh.position, plane.direction, type);
       if (!plane.nextDrop) playTone(900, 220, 0.4, 'sine', 0.08);
       plane.nextDrop += route.length > 0 ? 1 : route.intervals + 1;
     }
@@ -98,6 +133,21 @@ export function createAircraft(scene, {
     plane.nextSpray = 0;
   }
 
+  function finishStage(plane) {
+    if (plane.stage.name === 'approach') {
+      plane.stage = plane.drop;
+    } else if (plane.stage.name === 'drop') {
+      if (plane.type !== 'water') {
+        if (Number.isFinite(limits.retardant)) retardantReloads.push(RETARDANT_RELOAD_SECONDS);
+        return false;
+      }
+      enterRiver(plane);
+    } else {
+      plane.stage = plane.stages.shift();
+    }
+    return true;
+  }
+
   function sprayWater(plane) {
     const { stage } = plane;
     while (plane.nextSpray <= stage.travelled) {
@@ -105,18 +155,6 @@ export function createAircraft(scene, {
       onScooping(point);
       plane.nextSpray += 4;
     }
-  }
-
-  function finishStage(plane) {
-    if (plane.stage.name === 'approach') {
-      plane.stage = plane.drop;
-    } else if (plane.stage.name === 'drop') {
-      if (plane.type !== 'water') return false;
-      enterRiver(plane);
-    } else {
-      plane.stage = plane.stages.shift();
-    }
-    return true;
   }
 
   function movePlane(plane, dt) {
@@ -148,9 +186,20 @@ export function createAircraft(scene, {
     for (const material of new Set(plane.mesh.children.map(part => part.material))) material.dispose();
   }
 
+  function getWaterStatus() {
+    if (canadairs.length === 0) return 'ready';
+    if (limits.water === 1) return canadairs[0].stage.name;
+    const ready = canadairs.some(plane => plane.stage.name === 'ready') || canadairs.length < limits.water;
+    return ready ? 'ready' : canadairs[0].stage.name;
+  }
+
   return {
-    canDispatch, spawnAircraftDrop,
+    setLimits, canDispatch, spawnAircraftDrop,
     update(dt) {
+      for (let i = retardantReloads.length - 1; i >= 0; i--) {
+        retardantReloads[i] -= dt;
+        if (retardantReloads[i] <= 0) retardantReloads.splice(i, 1);
+      }
       for (let i = planes.length - 1; i >= 0; i--) {
         if (movePlane(planes[i], dt)) continue;
         remove(planes[i]);
@@ -160,8 +209,32 @@ export function createAircraft(scene, {
     clear() {
       for (const plane of planes) remove(plane);
       planes.length = 0;
-      canadair = undefined;
+      canadairs.length = 0;
+      retardantReloads.length = 0;
     },
-    get waterStatus() { return canadair?.stage.name ?? 'ready'; }
+    get waterStatus() { return getWaterStatus(); },
+    get fleetStatus() {
+      const readyWater = (limits.water - canadairs.length) + canadairs.filter(p => p.stage.name === 'ready').length;
+      const busyWater = canadairs.find(p => p.stage.name !== 'ready');
+      const flyingRet = flyingRetardantCount();
+      const readyRet = Number.isFinite(limits.retardant)
+        ? Math.max(0, limits.retardant - flyingRet - retardantReloads.length)
+        : Infinity;
+      const minReloadSec = retardantReloads.length > 0 ? Math.min(...retardantReloads) : 0;
+      return {
+        water: {
+          total: limits.water,
+          ready: readyWater,
+          activeStage: busyWater ? busyWater.stage.name : 'ready'
+        },
+        retardant: {
+          total: limits.retardant,
+          ready: readyRet,
+          flying: flyingRet,
+          reloading: retardantReloads.length,
+          minReloadSec
+        }
+      };
+    }
   };
 }

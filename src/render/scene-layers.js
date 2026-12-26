@@ -1,5 +1,6 @@
 import { nearestRiverLane } from '../world/river-lanes.js';
 import { createAircraft } from './aircraft.js';
+import { createBridges } from './bridges.js';
 import { createBuildings } from './buildings.js';
 import { createDropPreview } from './drop-preview.js';
 import { createFlames } from './flames.js';
@@ -12,12 +13,14 @@ import { createTerrain } from './terrain.js';
 import { createWindArrows } from './wind-arrows.js';
 
 export function createSceneLayers({
-  scene, uniforms, queueAction, sampleHeight, playTone, getRiverLanes, getCruiseAltitude
+  scene, uniforms, queueAction, sampleHeight, playTone, getRiverLanes, getCruiseAltitude,
+  getBridges = () => []
 }) {
   const terrain = createTerrain(scene, uniforms);
+  const bridges = createBridges(scene);
   const dropPreview = createDropPreview(scene, sampleHeight);
   const groundPreview = createGroundPreview(scene, sampleHeight);
-  const groundVehicles = createGroundVehicles(scene, sampleHeight);
+  const groundVehicles = createGroundVehicles(scene, sampleHeight, getBridges);
   const lightning = createLightningEffect(scene, sampleHeight);
   const forest = createForest(scene, uniforms, queueAction);
   const buildings = createBuildings(scene);
@@ -34,12 +37,16 @@ export function createSceneLayers({
       for (const offset of [-1.6, 0, 1.6]) {
         particles.spawnSmoke(point.x + offset, point.y - 1.1, point.z, 2.2, true);
       }
+    },
+    onDropRelease: (pos, dir, type) => {
+      particles.spawnDropCurtain(pos.x, pos.y, pos.z, dir.x, dir.z, type);
     }
   });
 
   function clear() {
     aircraft.clear();
     groundVehicles.clear();
+    bridges.clear();
     lightning.clear();
     particles.clear();
     flames.mesh.count = 0;
@@ -47,6 +54,7 @@ export function createSceneLayers({
 
   function rebuild(scenario, world, effectiveQuality) {
     terrain.build(world, sampleHeight);
+    bridges.build(world.bridges, sampleHeight);
     forest.build(scenario, world, sampleHeight, effectiveQuality);
     buildings.build(scenario.buildings, sampleHeight);
   }
@@ -70,7 +78,7 @@ export function createSceneLayers({
   }
 
   return {
-    terrain, dropPreview, groundPreview, groundVehicles, lightning,
+    terrain, bridges, dropPreview, groundPreview, groundVehicles, lightning,
     forest, buildings, flames, particles, windArrows, aircraft,
     clear, rebuild, updateAmbient, updateSimulation, setViewMode,
     setQuality: level => forest.setQuality(level)

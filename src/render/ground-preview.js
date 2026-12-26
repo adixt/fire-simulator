@@ -10,7 +10,7 @@ export function createGroundPreview(scene, sampleHeight) {
   mesh.renderOrder = 20;
   scene.add(mesh);
 
-  function show(points, tool) {
+  function show(points, tool, valid = true) {
     const { path } = sampleRoute(points, 2);
     if (path.length < 2) {
       mesh.visible = false;
@@ -37,7 +37,7 @@ export function createGroundPreview(scene, sampleHeight) {
     mesh.geometry = new THREE.BufferGeometry();
     mesh.geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
     mesh.geometry.setIndex(indices);
-    material.color.setHex(GROUND_TOOLS[tool].color);
+    material.color.setHex(valid ? GROUND_TOOLS[tool].color : 0xff4757);
     mesh.visible = true;
   }
 

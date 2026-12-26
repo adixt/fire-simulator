@@ -3,7 +3,10 @@ import { worldToGrid } from '../world/coordinates.js';
 
 const TOOL_COSTS = { water: 120, retardant: 220 };
 
-export function createTools({ spend, queue, inspect, spawnAircraft, canDispatchAircraft, groundFleet, showToast }) {
+export function createTools({
+  spend, queue, inspect, spawnAircraft, canDispatchAircraft, groundFleet, showToast,
+  getMaxDropLength = () => Infinity
+}) {
   function charge(cost) {
     if (spend(cost)) return true;
     showToast(`Za mało punktów! Wymagane: ${cost} pkt.`);
@@ -11,11 +14,11 @@ export function createTools({ spend, queue, inspect, spawnAircraft, canDispatchA
   }
 
   function airDrop(type, point, end) {
-    const route = createDropRoute(point, end);
+    const route = createDropRoute(point, end, { maxLength: getMaxDropLength() });
     if (canDispatchAircraft && !canDispatchAircraft(type, route)) {
       showToast(type === 'water'
         ? '✈️ Brak dostępnego Canadaira lub pasa wodnego do poboru.'
-        : '✈️ Samolot jest aktualnie niedostępny.');
+        : '✈️ Wszystkie tankowce Phos-Chek są w locie lub na przeładowaniu.');
       return;
     }
     if (!charge(TOOL_COSTS[type])) return;
@@ -32,8 +35,13 @@ export function createTools({ spend, queue, inspect, spawnAircraft, canDispatchA
       return;
     }
     if (!charge(plan.cost)) return;
-    groundFleet.dispatch(tool, plan);
-    showToast(tool === 'firebreak' ? '🚜 Buldożer przyjął trasę.' : '🚒 Wóz gaśniczy przyjął trasę.');
+    const unit = groundFleet.dispatch(tool, plan);
+    const label = unit?.label ?? plan.label ?? (tool === 'firebreak' ? 'Buldożer' : 'Wóz gaśniczy');
+    if (plan.isClickDefend) {
+      showToast(`🚒 ${label} jedzie na pozycję obronną.`);
+    } else {
+      showToast(tool === 'firebreak' ? `🚜 ${label} przyjął trasę.` : `🚒 ${label} przyjął trasę.`);
+    }
   }
 
   const actions = {

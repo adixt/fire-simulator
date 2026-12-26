@@ -105,16 +105,22 @@ test('the Pages artifact runs the simulator, air drops and alerts from the proje
     await expect(toast).not.toContainText('przyjął trasę');
     await page.mouse.move(402, 295, { steps: 4 });
     await page.mouse.up();
-    await expect(toast).toContainText('Buldożer przyjął trasę');
+    await expect(toast).toContainText('przyjął trasę');
+    await expect(page.locator('#fleet-list')).toBeVisible();
+    await expect(page.locator('#unit-firebreak')).toHaveText('2/3 wolne');
     const speed = page.locator('#btn-speed');
     await speed.click();
     await speed.click();
-    await expect(page.locator('#unit-firebreak')).toHaveText('Gotowy', { timeout: 25_000 });
+    await expect(page.locator('#unit-firebreak')).toHaveText('3/3 wolne', { timeout: 25_000 });
+    await page.locator('[data-unit-action="1"]').first().click();
+    await expect(page.locator('#fleet-list')).toBeHidden();
     await speed.click();
     await page.locator('#btn-reset').click();
   });
 
   await test.step('fly a drawn water route and a quick retardant sortie', async () => {
+    await expect(page.locator('#unit-canadair')).toHaveText('2/2 gotowe');
+    await expect(page.locator('#unit-retardant')).toHaveText('2/2 gotowe');
     await page.locator('[data-tool="water"]').click();
     await page.mouse.move(350, 365);
     await page.mouse.down();
@@ -122,15 +128,16 @@ test('the Pages artifact runs the simulator, air drops and alerts from the proje
     await page.mouse.move(470, 360, { steps: 3 });
     await page.mouse.up();
     await expect(toast).toContainText('kursie zrzutu wody');
-    await expect(page.locator('#unit-canadair')).toHaveText('Nalot');
+    await expect(page.locator('#unit-canadair')).toContainText('1/2');
 
     await page.locator('[data-tool="retardant"]').click();
     await page.mouse.click(405, 375);
     await expect(toast).toContainText('kursie zrzutu retardantu');
+    await expect(page.locator('#unit-retardant')).toContainText('1/2');
     const speed = page.locator('#btn-speed');
     await speed.click();
     await speed.click();
-    await expect(page.locator('#unit-canadair')).toHaveText('Gotowy', { timeout: 25_000 });
+    await expect(page.locator('#unit-canadair')).toHaveText('2/2 gotowe', { timeout: 25_000 });
     await speed.click();
   });
 

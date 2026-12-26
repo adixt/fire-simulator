@@ -90,7 +90,11 @@ export function createTerrainMaterial(sharedUniforms) {
           col = mix(col, vec3(0.76, 0.14, 0.10), clamp(ret * 0.85, 0.0, 0.85));
           float ashNoise = hash21(floor(vWorldPos.xz * 1.8));
           vec3 charCol = mix(vec3(0.05, 0.045, 0.045), vec3(0.22, 0.21, 0.20), ashNoise * 0.45);
-          col = mix(col, charCol, smoothstep(0.08, 0.72, charred));
+          float isFirebreak = step(0.20, charred) * (1.0 - step(0.44, charred))
+            * (1.0 - step(0.04, cr.g)) * (1.0 - step(0.04, cr.a)) * (1.0 - step(0.08, st.r));
+          vec3 mineralSoil = mix(vec3(0.42, 0.30, 0.19), vec3(0.56, 0.42, 0.27), gravel);
+          col = mix(col, charCol, smoothstep(0.08, 0.72, charred) * (1.0 - isFirebreak));
+          col = mix(col, mineralSoil, isFirebreak * 0.92);
         }
 
         float ndl = max(0.0, dot(vNormal, uSunDir));

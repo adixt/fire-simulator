@@ -25,16 +25,20 @@ export function createDropPreview(scene, sampleHeight) {
   mesh.renderOrder = 20;
   scene.add(mesh);
 
-  function show(start, end, tool) {
-    const dx = end.x - start.x;
-    const dz = end.z - start.z;
-    const length = Math.hypot(dx, dz);
+  function show(start, end, tool, maxLength = Infinity) {
+    let dx = end.x - start.x;
+    let dz = end.z - start.z;
+    let length = Math.hypot(dx, dz);
     if (length < 1) {
       mesh.visible = false;
       return;
     }
 
     const dirX = dx / length, dirZ = dz / length;
+    if (Number.isFinite(maxLength) && length > maxLength) {
+      length = maxLength;
+      end = { x: start.x + dirX * maxLength, z: start.z + dirZ * maxLength };
+    }
     const arrowLength = Math.min(7, length * 0.35);
     const shaftLength = length - arrowLength;
     for (let i = 0; i <= SECTIONS; i++) {

@@ -19,7 +19,9 @@ export function createMinimap(miniCanvas, { onNavigate }) {
       const ch = stateData[o + 1];
       const ret = stateData[o + 3];
 
-      if (worldData.riverMask[i]) {
+      if (worldData.bridgeMask?.[i]) {
+        d[o] = 212; d[o + 1] = 178; d[o + 2] = 122; d[o + 3] = 255;
+      } else if (worldData.riverMask[i]) {
         d[o] = 28; d[o + 1] = 95; d[o + 2] = 155; d[o + 3] = 255;
       } else if (temp > 55) {
         d[o] = 255;
@@ -36,6 +38,8 @@ export function createMinimap(miniCanvas, { onNavigate }) {
         d[o] = 165; d[o + 1] = 105; d[o + 2] = 74; d[o + 3] = 255;
       } else if (worldData.terrainMask[i] === WETLAND) {
         d[o] = 41; d[o + 1] = 119; d[o + 2] = 105; d[o + 3] = 255;
+      } else if (ch >= 52 && ch <= 112 && crownData[o + 1] < 10 && crownData[o + 3] < 10 && stateData[o] < 22) {
+        d[o] = 184; d[o + 1] = 138; d[o + 2] = 82; d[o + 3] = 255;
       } else if (ch > 65) {
         d[o] = 36; d[o + 1] = 34; d[o + 2] = 34; d[o + 3] = 255;
       } else {
@@ -62,7 +66,9 @@ export function createMinimap(miniCanvas, { onNavigate }) {
 
     for (const unit of units.values()) {
       const { gx, gz } = worldToGrid(unit.x, unit.z);
-      miniCtx.fillStyle = unit.status === 'cut-off' ? '#ff4040' : `#${GROUND_TOOLS[unit.tool].color.toString(16)}`;
+      miniCtx.fillStyle = unit.status === 'cut-off' ? '#ff4040'
+        : (unit.status === 'refilling' || unit.status === 'defending') ? '#38d9f5'
+        : `#${GROUND_TOOLS[unit.tool].color.toString(16)}`;
       miniCtx.fillRect(gx - 1, gz - 1, 3, 3);
     }
 

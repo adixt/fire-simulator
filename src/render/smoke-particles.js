@@ -92,9 +92,50 @@ export function createSmokeParticles(scene) {
     points.geometry.attributes.color.needsUpdate = true;
   }
 
+  function spawnDropCurtain(wx, wy, wz, dirX, dirZ, type) {
+    const p = points.geometry.attributes.position.array;
+    const c = points.geometry.attributes.color.array;
+    const retardant = type === 'retardant';
+    for (let i = 0; i < 10; i++) {
+      const idx = cursor;
+      cursor = (idx + 1) % MAX_SMOKE;
+      p[idx * 3] = wx + (Math.random() - 0.5) * 4.5;
+      p[idx * 3 + 1] = wy - 1.5 - Math.random() * 2.5;
+      p[idx * 3 + 2] = wz + (Math.random() - 0.5) * 4.5;
+      vx[idx] = dirX * 5 + (Math.random() - 0.5) * 3;
+      vy[idx] = -18 - Math.random() * 7;
+      vz[idx] = dirZ * 5 + (Math.random() - 0.5) * 3;
+      life[idx] = 1.2;
+      c[idx * 3] = retardant ? 0.94 : 0.78;
+      c[idx * 3 + 1] = retardant ? 0.22 : 0.94;
+      c[idx * 3 + 2] = retardant ? 0.14 : 1.0;
+    }
+  }
+
+  function spawnWaterSplash(wx, wy, wz) {
+    const p = points.geometry.attributes.position.array;
+    const c = points.geometry.attributes.color.array;
+    for (let i = 0; i < 5; i++) {
+      const idx = cursor;
+      cursor = (idx + 1) % MAX_SMOKE;
+      p[idx * 3] = wx + (Math.random() - 0.5) * 3;
+      p[idx * 3 + 1] = wy + 1.0 + Math.random() * 1.5;
+      p[idx * 3 + 2] = wz + (Math.random() - 0.5) * 3;
+      vx[idx] = (Math.random() - 0.5) * 2.5;
+      vy[idx] = 3.5 + Math.random() * 3.5;
+      vz[idx] = (Math.random() - 0.5) * 2.5;
+      life[idx] = 1.1;
+      c[idx * 3] = 0.85;
+      c[idx * 3 + 1] = 0.96;
+      c[idx * 3 + 2] = 1.0;
+    }
+  }
+
   return {
     spawnSmoke,
     spawnAirDropSteam,
+    spawnDropCurtain,
+    spawnWaterSplash,
     update,
     clear: () => life.fill(0),
     setVisible: visible => { points.visible = visible; }

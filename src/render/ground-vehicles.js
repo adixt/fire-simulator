@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 import { GROUND_TOOLS } from '../game/ground-route.js';
+import { bridgeDeckHeight } from './bridges.js';
+
+const JET_SEGMENTS = 12;
 
 function buildModel(tool) {
   const mesh = new THREE.Group();
@@ -40,31 +43,93 @@ function buildModel(tool) {
     }
   }
   box(signal, 0.62, 0.22, 0.28, 0, dozer ? 2.62 : 2.49, dozer ? -0.54 : 1.55);
-  return { mesh, signal };
+
+  let jet = null;
+  if (!dozer) {
+    const geom = new THREE.BufferGeometry();
+    const pos = new THREE.BufferAttribute(new Float32Array((JET_SEGMENTS + 1) * 3), 3);
+    pos.setUsage(THREE.DynamicDrawUsage);
+    geom.setAttribute('position', pos);
+    const mat = new THREE.LineBasicMaterial({ color: 0x7beeff, transparent: true, opacity: 0.92 });
+    jet = new THREE.Line(geom, mat);
+    jet.visible = false;
+    jet.frustumCulled = false;
+  }
+  return { mesh, signal, jet };
 }
 
-export function createGroundVehicles(scene, sampleHeight) {
+function disposeEntry({ mesh, jet }) {
+  for (const part of mesh.children) part.geometry.dispose();
+  for (const material of new Set(mesh.children.map(part => part.material))) material.dispose();
+  if (jet) {
+    jet.geometry.dispose();
+    jet.material.dispose();
+  }
+}
+
+export function createGroundVehicles(scene, sampleHeight, getBridges = () => []) {
   const models = new Map();
 
   function update(units) {
-    for (const [tool, unit] of units) {
-      if (!models.has(tool)) {
-        const model = buildModel(tool);
-        models.set(tool, model);
+    const bridges = getBridges();
+    for (const [id, entry] of models) {
+      if (units.has(id)) continue;
+      scene.remove(entry.mesh);
+      if (entry.jet) scene.remove(entry.jet);
+      disposeEntry(entry);
+      models.delete(id);
+    }
+
+    for (const [id, unit] of units) {
+      if (!models.has(id)) {
+        const model = buildModel(unit.tool);
+        models.set(id, model);
         scene.add(model.mesh);
+        if (model.jet) scene.add(model.jet);
       }
-      const { mesh, signal } = models.get(tool);
-      mesh.position.set(unit.x, sampleHeight(unit.x, unit.z), unit.z);
+      const { mesh, signal, jet } = models.get(id);
+      const y = bridgeDeckHeight(bridges, unit.x, unit.z, sampleHeight) ?? sampleHeight(unit.x, unit.z);
+      mesh.position.set(unit.x, y, unit.z);
       mesh.rotation.y = unit.heading;
-      signal.color.setHex(unit.status === 'cut-off' ? 0xff4040 : unit.status === 'blocked' ? 0xff8238 : GROUND_TOOLS[tool].color);
+      signal.color.setHex(
+        unit.status === 'cut-off' ? 0xff4040
+          : unit.status === 'blocked' ? 0xff8238
+          : (unit.status === 'refilling' || unit.status === 'defending') ? 0x38d9f5
+          : GROUND_TOOLS[unit.tool].color
+      );
+
+      if (jet) {
+        if (unit.sprayTarget) {
+          const sx = unit.x;
+          const sy = y + 2.35;
+          const sz = unit.z;
+          const tx = unit.sprayTarget.x;
+          const ty = sampleHeight(tx, unit.sprayTarget.z) + 1.0;
+          const tz = unit.sprayTarget.z;
+          const dist = Math.hypot(tx - sx, tz - sz);
+          const arcHeight = Math.min(7.5, Math.max(2.0, dist * 0.28));
+          const pos = jet.geometry.attributes.position;
+          for (let i = 0; i <= JET_SEGMENTS; i++) {
+            const t = i / JET_SEGMENTS;
+            const px = sx + (tx - sx) * t;
+            const pz = sz + (tz - sz) * t;
+            const py = sy + (ty - sy) * t + Math.sin(t * Math.PI) * arcHeight;
+            pos.setXYZ(i, px, py, pz);
+          }
+          pos.needsUpdate = true;
+          jet.visible = true;
+        } else {
+          jet.visible = false;
+        }
+      }
     }
   }
 
   function clear() {
-    for (const { mesh } of models.values()) {
-      scene.remove(mesh);
-      for (const part of mesh.children) part.geometry.dispose();
-      for (const material of new Set(mesh.children.map(part => part.material))) material.dispose();
+    for (const entry of models.values()) {
+      scene.remove(entry.mesh);
+      if (entry.jet) scene.remove(entry.jet);
+      disposeEntry(entry);
     }
     models.clear();
   }

@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Scene } from 'three';
-import { createDropRoute } from '../../src/game/air-drop.js';
-import { createGroundFleet } from '../../src/game/ground-fleet.js';
-import { groundSpeed, planGroundRoute } from '../../src/game/ground-route.js';
+import { MAX_DROP_LENGTH, createDropRoute } from '../../src/game/air-drop.js';
+import { TRUCK_CANNON_RANGE, TRUCK_WATER_MAX, createGroundFleet } from '../../src/game/ground-fleet.js';
+import { findGroundPath, groundSpeed, planGroundRoute, validateWorkPath } from '../../src/game/ground-route.js';
 import { MISSIONS } from '../../src/game/scenarios.js';
-import { createAircraft } from '../../src/render/aircraft.js';
+import { RETARDANT_RELOAD_SECONDS, createAircraft } from '../../src/render/aircraft.js';
 import { GRID_N } from '../../src/config.js';
 import { gridToWorld, worldToGrid } from '../../src/world/coordinates.js';
 import { generateWorldData } from '../../src/world/generate.js';
 import { findRiverLanes, nearestRiverLane } from '../../src/world/river-lanes.js';
-import { LAND, RIVER, ROCK, SCREE, WETLAND } from '../../src/world/terrain-types.js';
+import { LAND, RIVER, ROAD, ROCK, SCREE, WETLAND } from '../../src/world/terrain-types.js';
 
 const plain = { terrain: LAND, slope: 0, heat: 22 };
 
@@ -143,4 +143,159 @@ test('the same Canadair turns, scoops only above water and becomes available aga
   aircraft.clear();
   assert.equal(scene.children.length, 0);
   assert.equal(aircraft.waterStatus, 'ready');
+});
+
+test('A* routes around rock walls and validates live work paths', () => {
+  const sample = (x, z) => ({
+    ...plain,
+    terrain: Math.abs(x) < 4 && z > -20 && z < 20 ? ROCK : LAND
+  });
+  assert.equal(validateWorkPath('truck', [{ x: -10, z: 0 }, { x: 10, z: 0 }], sample).ok, false);
+  assert.equal(validateWorkPath('truck', [{ x: -10, z: 30 }, { x: 10, z: 30 }], sample).ok, true);
+
+  const routed = findGroundPath('truck', { x: -15, z: 0 }, { x: 15, z: 0 }, sample);
+  assert.ok(routed && routed.length >= 3);
+  assert.ok(routed.some(p => Math.abs(p.z) >= 18));
+
+  const plan = planGroundRoute('truck', [{ x: 15, z: 0 }, { x: 25, z: 0 }], sample, { x: -15, z: 0 }, { usePathfinding: true });
+  assert.ok(!plan.error);
+  assert.ok(plan.workStart > 0);
+  assert.ok(plan.path.every(p => sample(p.x, p.z).terrain !== ROCK));
+});
+
+test('A* routes a vehicle across a sandbox river bridge to reach the opposite bank', () => {
+  const world = generateWorldData(MISSIONS.sandbox);
+  const sample = (x, z) => {
+    const { gx, gz } = worldToGrid(x, z);
+    const cell = gz * GRID_N + gx;
+    return {
+      terrain: world.bridgeMask[cell] ? ROAD : world.riverMask[cell] ? RIVER : world.roadMask[cell] ? ROAD : world.terrainMask[cell],
+      slope: Math.hypot(world.slopeX[cell], world.slopeZ[cell]),
+      heat: 22
+    };
+  };
+  const routed = findGroundPath('truck', { x: -45, z: 50 }, { x: 85, z: 50 }, sample, { maxExpanded: 8000 });
+  assert.ok(routed && routed.length >= 2);
+  const crossed = routed.some(p => Math.abs(p.z - 56) < 12);
+  assert.ok(crossed, 'expected route to use the bridge near z=56');
+});
+
+test('multi-unit fleet deploys up to limits, picks nearest idle unit, cancels and recalls', () => {
+  const actions = [];
+  const fleet = createGroundFleet({
+    sampleGround: () => plain,
+    queueAction: action => actions.push(action),
+    onWork: () => {}
+  });
+  fleet.configure({ limits: { firebreak: 3, truck: 4 }, enablePathfinding: true });
+
+  for (let i = 0; i < 3; i++) {
+    const z = i * 20;
+    const plan = fleet.prepare('firebreak', [{ x: 0, z }, { x: 30, z }]);
+    assert.ok(!plan.error);
+    fleet.dispatch('firebreak', plan);
+  }
+  assert.equal(fleet.units.size, 3);
+  assert.match(fleet.prepare('firebreak', [{ x: 0, z: 80 }, { x: 20, z: 80 }]).error, /zajęte/);
+
+  fleet.update(10);
+  const reused = fleet.prepare('firebreak', [{ x: 32, z: 40 }, { x: 40, z: 40 }]);
+  assert.equal(reused.unitId, 'firebreak-3');
+
+  const summary = fleet.getSummary();
+  assert.equal(summary.firebreak.total, 3);
+  assert.equal(summary.firebreak.deployed, 3);
+  assert.equal(summary.firebreak.idle, 3);
+
+  fleet.dispatch('firebreak', reused);
+  assert.equal(fleet.units.get('firebreak-3').status, 'moving');
+  fleet.cancelUnit('firebreak-3');
+  assert.equal(fleet.units.get('firebreak-3').status, 'idle');
+  fleet.recallUnit('firebreak-3');
+  assert.equal(fleet.units.size, 2);
+});
+
+test('fire truck sprays nearby fire with its 20 m cannon, depletes water, refills at river and resumes', () => {
+  const actions = [];
+  const splashes = [];
+  let fireActive = true;
+  const fleet = createGroundFleet({
+    sampleGround: () => plain,
+    queueAction: action => actions.push(action),
+    onWork: () => {},
+    findFireTarget: (wx, wz, range) => {
+      if (!fireActive) return null;
+      const dist = Math.hypot(12 - wx, 0 - wz);
+      return dist <= range ? { x: 12, z: 0, ...worldToGrid(12, 0) } : null;
+    },
+    findWaterPoint: () => ({ x: -30, z: 0 }),
+    onCannonFire: (_unit, target) => splashes.push(target)
+  });
+  fleet.configure({
+    limits: { firebreak: 1, truck: 2 },
+    enablePathfinding: true,
+    enableTruckCannon: true,
+    enableWaterTank: true
+  });
+
+  const plan = fleet.prepare('truck', [{ x: 0, z: 0 }, { x: 0.5, z: 0 }]);
+  assert.equal(plan.isClickDefend, true);
+  fleet.dispatch('truck', plan);
+  fleet.update(1.0);
+  const truck = fleet.units.get('truck-1');
+  assert.equal(truck.status, 'defending');
+  assert.ok(actions.length >= 1);
+  assert.ok(splashes.length >= 1);
+  assert.ok(truck.water < TRUCK_WATER_MAX);
+  assert.ok(TRUCK_CANNON_RANGE >= 20);
+
+  truck.water = 2;
+  fireActive = false;
+  fleet.update(0.1);
+  assert.equal(truck.status, 'refilling');
+  for (let i = 0; i < 80; i++) fleet.update(0.1);
+  assert.equal(truck.water, TRUCK_WATER_MAX);
+  assert.ok(truck.status === 'moving' || truck.status === 'defending');
+});
+
+test('air drop routes clamp to MAX_DROP_LENGTH and multi-aircraft fleets enforce tanker reload cooldowns', () => {
+  const clamped = createDropRoute({ x: -100, z: 0 }, { x: 100, z: 0 }, { maxLength: MAX_DROP_LENGTH });
+  assert.ok(Math.abs(clamped.length - MAX_DROP_LENGTH) < 1e-6);
+
+  const scene = new Scene();
+  const world = generateWorldData(MISSIONS.sandbox);
+  const lanes = findRiverLanes(world);
+  const curtains = [];
+  const aircraft = createAircraft(scene, {
+    queueAction: () => {},
+    sampleHeightWorld: () => 0.8,
+    findLane: point => nearestRiverLane(lanes, point),
+    cruiseHeight: () => 75,
+    onDropRelease: (_pos, _dir, type) => curtains.push(type),
+    playTone: () => {}
+  });
+  aircraft.setLimits({ water: 2, retardant: 2 });
+
+  const shortRoute = createDropRoute({ x: -20, z: 0 }, { x: 20, z: 0 }, { maxLength: MAX_DROP_LENGTH });
+  assert.ok(aircraft.canDispatch('water', shortRoute));
+  aircraft.spawnAircraftDrop(shortRoute, 'water');
+  assert.ok(aircraft.canDispatch('water', shortRoute));
+  aircraft.spawnAircraftDrop(shortRoute, 'water');
+  assert.equal(aircraft.canDispatch('water', shortRoute), false);
+  assert.equal(aircraft.fleetStatus.water.ready, 0);
+
+  aircraft.spawnAircraftDrop(shortRoute, 'retardant');
+  aircraft.spawnAircraftDrop(shortRoute, 'retardant');
+  assert.equal(aircraft.canDispatch('retardant', shortRoute), false);
+  assert.equal(aircraft.fleetStatus.retardant.ready, 0);
+
+  aircraft.update(8);
+  assert.ok(curtains.includes('water'));
+  assert.ok(curtains.includes('retardant'));
+  assert.ok(aircraft.fleetStatus.retardant.reloading >= 1);
+  assert.equal(aircraft.canDispatch('retardant', shortRoute), false);
+
+  aircraft.update(RETARDANT_RELOAD_SECONDS + 2);
+  assert.equal(aircraft.canDispatch('retardant', shortRoute), true);
+  assert.equal(aircraft.fleetStatus.retardant.ready, 2);
 });

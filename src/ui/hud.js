@@ -16,11 +16,13 @@ const AIR_STATUS = {
 };
 const GROUND_STATUS = {
   idle: 'Gotowy', moving: 'Dojazd', working: 'Wykonuje trasę',
+  defending: 'Obrona', refilling: 'Tankowanie',
   blocked: 'Ogień na trasie', 'cut-off': 'Odcięty przez ogień'
 };
 
 export function createHud() {
   let toastTimer;
+  let lastFleetSignature = '';
   const toast = byId('toast');
   const windSpeed = byId('sl-wind-speed');
   const windDir = byId('sl-wind-dir');
@@ -29,6 +31,7 @@ export function createHud() {
   const summary = byId('summary-modal');
   const dropReport = byId('drop-report');
   const continueBtn = byId('btn-sum-continue');
+  const fleetList = byId('fleet-list');
   const aarView = createAarView();
   setupFlirLegend(byId('flir-colors'), byId('flir-ticks'));
 
@@ -81,6 +84,9 @@ export function createHud() {
     setText('insp-tile', 'Kafel —');
     for (const field of ['tg', 'tu', 'tc', 'embers', 'm', 'f', 'w', 'terrain']) setText(`insp-${field}`, '—');
     dropReport.classList.add('hidden');
+    lastFleetSignature = '';
+    fleetList.innerHTML = '';
+    fleetList.classList.add('hidden');
     byId('mission-progress-wrap').classList.toggle('hidden', scenario.duration === 0);
     menu.classList.add('hidden');
     hideSummary();
@@ -140,11 +146,83 @@ export function createHud() {
     setText('insp-terrain', TERRAIN_LABELS[cell.terrain]);
   }
 
-  function showUnits(waterStatus, units) {
-    setText('unit-canadair', AIR_STATUS[waterStatus]);
+  function renderFleetList(units, showWaterTank) {
+    const deployed = [...units.values()];
+    if (!deployed.length) {
+      if (lastFleetSignature !== '') {
+        lastFleetSignature = '';
+        fleetList.innerHTML = '';
+        fleetList.classList.add('hidden');
+      }
+      return;
+    }
+
+    const signature = deployed.map(u => `${u.id}:${u.status}:${Math.round(u.water ?? 100)}:${showWaterTank ? 1 : 0}`).join('|');
+    if (signature === lastFleetSignature) return;
+    lastFleetSignature = signature;
+
+    const rows = deployed.map(unit => {
+      const icon = unit.tool === 'firebreak' ? '🚜' : '🚒';
+      const statusText = GROUND_STATUS[unit.status] ?? unit.status;
+      const waterPct = Math.round(unit.water ?? 100);
+      const waterBar = unit.tool === 'truck' && showWaterTank
+        ? `<div class="fleet-water-bar"><span>💧${waterPct}%</span><div class="fleet-water-track"><div class="fleet-water-fill${waterPct < 25 ? ' low' : ''}" style="width:${waterPct}%"></div></div></div>`
+        : '';
+      const actionTitle = unit.status === 'idle' ? 'Odwołaj do bazy' : 'Przerwij zadanie';
+      const actionSymbol = unit.status === 'idle' ? '✕' : '■';
+      return `<div class="fleet-row">
+        <button type="button" class="fleet-focus" data-unit-focus="1" data-unit-id="${unit.id}" title="Wycentruj kamerę na jednostce">
+          <span class="fleet-title-line"><span>${icon} ${unit.label}</span><span class="fleet-status">${statusText}</span></span>
+          ${waterBar}
+        </button>
+        <button type="button" class="fleet-action" data-unit-action="1" data-unit-id="${unit.id}" title="${actionTitle}" aria-label="${actionTitle}: ${unit.label}">${actionSymbol}</button>
+      </div>`;
+    }).join('');
+
+    fleetList.innerHTML = rows;
+    fleetList.classList.remove('hidden');
+  }
+
+  function showUnits(waterStatus, units, aircraftFleet = null, groundSummary = null, showWaterTank = false) {
+    if (aircraftFleet?.water?.total > 1) {
+      const { ready, total, activeStage } = aircraftFleet.water;
+      setText('unit-canadair', ready === total ? `${ready}/${total} gotowe` : `${ready}/${total} • ${AIR_STATUS[activeStage]}`);
+    } else {
+      setText('unit-canadair', AIR_STATUS[waterStatus]);
+    }
+
+    const hasRetardantLimit = Number.isFinite(aircraftFleet?.retardant?.total);
+    byId('label-retardant').classList.toggle('hidden', !hasRetardantLimit);
+    byId('unit-retardant').classList.toggle('hidden', !hasRetardantLimit);
+    if (hasRetardantLimit) {
+      const { ready, total, minReloadSec, flying } = aircraftFleet.retardant;
+      if (ready === total) {
+        setText('unit-retardant', `${ready}/${total} gotowe`);
+      } else if (minReloadSec > 0) {
+        setText('unit-retardant', `${ready}/${total} • ${Math.ceil(minReloadSec)}s`);
+      } else {
+        setText('unit-retardant', `${ready}/${total} (${flying} w locie)`);
+      }
+    }
+
     for (const tool of ['firebreak', 'truck']) {
-      const unit = units.get(tool);
-      setText(`unit-${tool}`, unit ? GROUND_STATUS[unit.status] : 'Do dyspozycji');
+      const info = groundSummary?.[tool];
+      if (info && info.total > 1) {
+        const available = info.idle + (info.total - info.deployed);
+        setText(`unit-${tool}`, `${available}/${info.total} wolne`);
+      } else {
+        const unit = info ? info.units[0] : [...units.values()].find(u => u.tool === tool);
+        setText(`unit-${tool}`, unit ? GROUND_STATUS[unit.status] : 'Do dyspozycji');
+      }
+    }
+
+    const showFleet = Boolean(showWaterTank || (groundSummary && (groundSummary.firebreak.total > 1 || groundSummary.truck.total > 1)));
+    if (showFleet) {
+      renderFleetList(units, showWaterTank);
+    } else if (lastFleetSignature !== '') {
+      lastFleetSignature = '';
+      fleetList.innerHTML = '';
+      fleetList.classList.add('hidden');
     }
   }
 

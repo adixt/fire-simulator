@@ -14,7 +14,12 @@ export const MISSIONS = {
     buildings: [],
     initialFires: [],
     storm: false,
-    canyon: false
+    canyon: false,
+    bridges: [-56, 56],
+    fleet: { firebreak: 3, truck: 4, water: 2, retardant: 2 },
+    maxDropLength: 85,
+    truckCannon: true,
+    truckWaterTank: true
   },
   village: {
     id: 'village',

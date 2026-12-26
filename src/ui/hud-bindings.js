@@ -47,4 +47,15 @@ export function bindHudEvents({ weatherInputs, menu, continueBtn, handlers, setT
   byId('btn-lightning').addEventListener('click', handlers.triggerLightning);
   byId('chk-day-cycle').addEventListener('change', event => handlers.setDayCycle(event.currentTarget.checked));
   byId('sel-quality').addEventListener('change', event => handlers.selectQuality(event.currentTarget.value));
+  byId('fleet-list').addEventListener('click', event => {
+    const actionBtn = event.target.closest('[data-unit-action]');
+    if (actionBtn) {
+      handlers.stopOrRecallUnit(actionBtn.dataset.unitId);
+      return;
+    }
+    const focusBtn = event.target.closest('[data-unit-focus]');
+    if (focusBtn) {
+      handlers.focusUnit(focusBtn.dataset.unitId);
+    }
+  });
 }
