@@ -1,6 +1,6 @@
 import { AudioEngine } from './audio/engine.js';
 import { createAarRecorder } from './game/aar-recorder.js';
-import { sampleDayCycle } from './game/day-cycle.js';
+import { sampleDayCycle, sampleStaticDay } from './game/day-cycle.js';
 import { createGroundFleet } from './game/ground-fleet.js';
 import { createMission } from './game/mission.js';
 import { MISSIONS } from './game/scenarios.js';
@@ -31,6 +31,8 @@ export function startSimulator(canvas, minimapCanvas) {
   let view = 'normal';
   let paused = false;
   let timeScale = 1;
+  let dayCycleEnabled = false;
+  let dayCycleElapsed = 0;
   let currentScenarioConfig = MISSIONS.sandbox;
   let resumeAfterAar = false;
   let onSnapshot = () => {};
@@ -121,10 +123,22 @@ export function startSimulator(canvas, minimapCanvas) {
     hud.selectView(mode);
     drawMinimap();
   }
+  function currentDay() {
+    return dayCycleEnabled
+      ? sampleDayCycle(dayCycleElapsed, baseWeather, mission.scenario.startHour)
+      : sampleStaticDay(baseWeather);
+  }
+  function setDayCycle(enabled) {
+    dayCycleEnabled = Boolean(enabled);
+    day = currentDay();
+    hud.showDayCycle(day);
+    worker.setEnvironment(day.weather);
+    viewport.setDaylight(day, mission.stats.totalPowerMW);
+  }
   function updateWeather() {
     baseWeather = hud.readWeather();
     hud.showWeather(baseWeather);
-    day = sampleDayCycle(mission.elapsed, baseWeather, mission.scenario.startHour);
+    day = currentDay();
     hud.showDayCycle(day);
     worker.setEnvironment(day.weather);
   }
@@ -135,6 +149,7 @@ export function startSimulator(canvas, minimapCanvas) {
   function startScenario(scenarioConfig) {
     currentScenarioConfig = scenarioConfig ?? MISSIONS.sandbox;
     const scenario = mission.start(currentScenarioConfig);
+    dayCycleElapsed = 0;
     resumeAfterAar = false;
     aarRecorder.reset();
     cancelGesture();
@@ -152,7 +167,7 @@ export function startSimulator(canvas, minimapCanvas) {
 
     hud.showMission(scenario);
     baseWeather = hud.readWeather();
-    day = sampleDayCycle(0, baseWeather, scenario.startHour);
+    day = currentDay();
     hud.showDayCycle(day);
     hud.showTelemetry(mission, quality);
     hud.showUnits(layers.aircraft.waterStatus, groundFleet.units);
@@ -163,7 +178,7 @@ export function startSimulator(canvas, minimapCanvas) {
   }
 
   hud.bind({
-    selectTool, selectView, updateWeather, togglePause,
+    selectTool, selectView, updateWeather, setDayCycle, togglePause,
     cycleSpeed: () => (timeScale = timeScale === 4 ? 1 : timeScale * 2),
     toggleAudio: () => audio.toggle(),
     setVolume: volume => audio.setVolume(volume),
@@ -217,7 +232,8 @@ export function startSimulator(canvas, minimapCanvas) {
       const simDt = rawDt * timeScale;
       mission.advance(simDt, rawDt);
       if (mission.scenario.storm && !mission.finished) storm.tick(simDt, baseWeather.windDir);
-      day = sampleDayCycle(mission.elapsed, baseWeather, mission.scenario.startHour);
+      if (dayCycleEnabled) dayCycleElapsed += simDt;
+      day = currentDay();
       worker.step(Math.min(0.14, simDt * 1.35), mission.buildingCells, day.weather);
       uniforms.uTime.value += rawDt;
       groundFleet.update(simDt);

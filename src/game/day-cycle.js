@@ -1,5 +1,25 @@
 export const DAY_LENGTH_SECONDS = 144;
 export const DEFAULT_START_HOUR = 8;
+export const STATIC_DAY_HOUR = 10;
+
+export function sampleStaticDay(base) {
+  const sunAngle = (STATIC_DAY_HOUR - 6) * Math.PI / 12;
+  const elevation = Math.sin(sunAngle);
+  return {
+    time: `${String(STATIC_DAY_HOUR).padStart(2, '0')}:00`,
+    phase: 'Stały dzień',
+    sunAngle,
+    elevation,
+    daylight: 1,
+    twilight: 0,
+    weather: {
+      windSpeed: base.windSpeed,
+      windDir: base.windDir,
+      rh: base.rh,
+      burnPeriod: 0
+    }
+  };
+}
 
 function smoothstep(low, high, value) {
   const t = Math.min(1, Math.max(0, (value - low) / (high - low)));
