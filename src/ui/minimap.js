@@ -49,10 +49,10 @@ export function createMinimap(miniCanvas, { onNavigate }) {
       }
     }
 
+    const pulse = (Math.sin(performance.now() * 0.007) + 1) / 2;
     for (const b of buildingStates) {
       const { gx, gz } = worldToGrid(b.x, b.z);
       if (b.threatened) {
-        const pulse = (Math.sin(performance.now() * 0.007) + 1) / 2;
         miniCtx.beginPath();
         miniCtx.arc(gx + 0.5, gz + 0.5, 5 + pulse * 2.5, 0, Math.PI * 2);
         miniCtx.strokeStyle = `rgba(255, 188, 70, ${0.5 + pulse * 0.5})`;

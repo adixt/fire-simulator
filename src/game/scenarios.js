@@ -31,7 +31,7 @@ export const MISSIONS = {
     minBuildings: 4,
     buildings: [
       { type: 'cabin', x: 64, z: -26 }, { type: 'cabin', x: 76, z: -12 }, { type: 'cabin', x: 68, z: 4 },
-      { type: 'tower', x: 84, z: 14 }, { type: 'cabin', x: 60, z: 24 }, { type: 'tank', x: 78, z: 32 }
+      { type: 'tower', x: 84, z: 14 }, { type: 'cabin', x: 67, z: 24 }, { type: 'tank', x: 78, z: 32 }
     ],
     initialFires: [{ x: -88, z: -14, r: 9 }, { x: -82, z: 16, r: 8 }],
     storm: false,

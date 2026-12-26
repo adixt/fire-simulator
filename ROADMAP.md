@@ -38,10 +38,10 @@ Podczas refaktoryzacji pod Web Workera część detali z wersji jednoplikowej Et
 ## 3. Roadmap dalszego rozwoju (Plan wdrożeń)
 
 ### Faza 1 — Przywrócenie detali i dopracowanie UX (Quick Wins)
-* [ ] **Przywrócenie linii nalotu samolotu (`dragLine`):** przeciągnięcie myszą określa dokładny kierunek i długość kurtyny wodnej lub pasa retardantu.
-* [ ] **Przywrócenie 4 typów budynków 3D** (chata, tartak, wieża, zbiornik), wypłaszczania polan oraz alertów zagrożenia na mapie i minimapie.
-* [ ] **Przywrócenie dróg leśnych (`roadMask`) i błyskawicy 3D** przy uderzeniach pioruna.
-* [ ] **Legenda kolorystyczna** dla trybu FLIR i suwak głośności Master w panelu audio.
+* [x] **Przywrócenie linii nalotu samolotu (`dragLine`):** przeciągnięcie myszą określa dokładny kierunek i długość kurtyny wodnej lub pasa retardantu.
+* [x] **Przywrócenie 4 typów budynków 3D** (chata, tartak, wieża, zbiornik), wypłaszczania polan oraz alertów zagrożenia na mapie i minimapie.
+* [x] **Przywrócenie dróg leśnych (`roadMask`) i błyskawicy 3D** przy uderzeniach pioruna.
+* [x] **Legenda kolorystyczna** dla trybu FLIR i suwak głośności Master w panelu audio.
 
 ### Faza 2 — Realizm fizyczny i cykl dobowy
 * [ ] **Przyspieszony cykl dobowy (dzień/noc):**

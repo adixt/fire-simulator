@@ -114,4 +114,3 @@ export function inspectCell(state, gx, gz) {
     tx, tz, active: tileActive[tz * TN + tx] === 1
   };
 }
-

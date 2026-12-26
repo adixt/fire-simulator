@@ -2,6 +2,13 @@
 
 Trójwymiarowy symulator rozprzestrzeniania się pożarów lasu w przeglądarce. Fizyka działa w modułowym Web Workerze i wykorzystuje optymalizację **Active Tile Chunking**.
 
+## Naloty i podgląd zagrożenia
+
+- Wybierz wodę lub retardant i przeciągnij kursor od początku do końca pasa zrzutu. Strzałka pokazuje kurs przed zatwierdzeniem. Pojedyncze kliknięcie uruchamia krótki nalot.
+- Pomarańczowy znacznik ostrzega o ogniu w pobliżu zabudowania. Na minimapie zielony oznacza obiekt bezpieczny, a czerwony zniszczony.
+- Jasne drogi szutrowe na terenie i minimapie wyznaczają pasy bez paliwa. W trybie **Termo FLIR** legenda pokazuje skalę temperatury w °C.
+- Przycisk głośnika włącza dźwięk. Suwak **Głośność (Master)** reguluje jednocześnie odgłosy otoczenia i sygnały.
+
 ## Struktura plików
 
 | Ścieżka | Zawartość |

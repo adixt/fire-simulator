@@ -38,14 +38,14 @@ export function createAircraft(scene, { queueAction, spawnSmoke, sampleHeightWor
   function updateAircraft(dt) {
     for (let i = aircraftList.length - 1; i >= 0; i--) {
       const a = aircraftList[i];
-      const { start, length, dirX, dirZ, intervals } = a.route;
+      const { start, end, length, dirX, dirZ, intervals } = a.route;
       a.dist += FLIGHT_SPEED * dt;
       a.mesh.position.set(start.x + dirX * a.dist, a.alt, start.z + dirZ * a.dist);
 
       while (a.nextDrop <= intervals && a.dist >= length * a.nextDrop / intervals) {
         const distance = length * a.nextDrop / intervals;
-        const x = start.x + dirX * distance;
-        const z = start.z + dirZ * distance;
+        const x = a.nextDrop === intervals ? end.x : start.x + dirX * distance;
+        const z = a.nextDrop === intervals ? end.z : start.z + dirZ * distance;
         dropAt(a.type, x, z);
         if (a.nextDrop === 0) playTone(900, 220, 0.4, 'sine', 0.08);
         a.nextDrop += length > 0 ? 1 : intervals + 1;

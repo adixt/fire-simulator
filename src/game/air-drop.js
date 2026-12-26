@@ -10,7 +10,7 @@ export function isAirDropTool(tool) {
 function distanceToEdge(point, dx, dz) {
   const maxX = dx === 0 ? Infinity : (Math.sign(dx) * HALF_WORLD - point.x) / dx;
   const maxZ = dz === 0 ? Infinity : (Math.sign(dz) * HALF_WORLD - point.z) / dz;
-  return Math.min(DEFAULT_HALF_LENGTH, maxX, maxZ);
+  return Math.max(0, Math.min(DEFAULT_HALF_LENGTH, maxX, maxZ));
 }
 
 export function createDropRoute(point, end) {
