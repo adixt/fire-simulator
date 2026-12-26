@@ -11,7 +11,7 @@ Trójwymiarowy symulator rozprzestrzeniania się pożarów lasu w przeglądarce.
 
 ## Cykl dobowy i dogaszanie
 
-- Doba trwa 144 sekundy symulacji i zatrzymuje się podczas pauzy. Panel prognozy pokazuje porę dnia i bieżącą wilgotność. Suwaki wiatru i wilgotności ustawiają wartości bazowe. W nocy wiatr słabnie, a paliwo chłonie wilgoć. W południe paliwo wysycha szybciej i mocniej się pali.
+- Domyślnie upływ czasu (cykl dzień/noc) jest wyłączony, aby oświetlenie było stabilne i dobrze widoczne. Możesz włączyć opcję **Upływ czasu (dzień/noc)** w lewym panelu: doba trwa wtedy 144 sekundy symulacji i zatrzymuje się podczas pauzy. Panel prognozy pokazuje porę dnia i bieżącą wilgotność. Suwaki wiatru i wilgotności ustawiają wartości bazowe. W nocy wiatr słabnie, a paliwo chłonie wilgoć. W południe paliwo wysycha szybciej i mocniej się pali.
 - Nad komórkami rozgrzanymi powyżej 600°C odparowuje większość wody z samolotu. Obłok pary pokazuje miejsce parowania, a panel prognozy podaje jego najwyższy udział w ostatniej serii zrzutów.
 - Po przejściu ognia użyj **Termo FLIR** i inspektora, żeby znaleźć żar w pniach. Wóz gaśniczy pomaga go dogasić. Silny wiatr może ponownie rozpalić wysuszone zgliszcza.
 

@@ -11,7 +11,7 @@ export function createDaylight(scene, uniforms) {
   const fireSky = new THREE.Color(0xab5132);
   const smokeSky = new THREE.Color(0x575253);
   const dayAmbient = new THREE.Color().setRGB(0.33, 0.36, 0.41);
-  const nightAmbient = new THREE.Color().setRGB(0.045, 0.075, 0.16);
+  const nightAmbient = new THREE.Color().setRGB(0.12, 0.16, 0.26);
   const sunColor = new THREE.Color(0xfff4e3);
   const warmSun = new THREE.Color(0xff995d);
   const direction = uniforms.uSunDir.value;
@@ -26,7 +26,7 @@ export function createDaylight(scene, uniforms) {
     sunlight.position.copy(direction).multiplyScalar(260);
     sunlight.color.copy(sunColor).lerp(warmSun, twilight * 0.9);
     sunlight.intensity = daylight * (0.25 + 1.3 * Math.max(0, elevation));
-    hemisphere.intensity = 0.12 + daylight * 0.73;
+    hemisphere.intensity = 0.28 + daylight * 0.57;
     uniforms.uAmbientLight.value.copy(nightAmbient).lerp(dayAmbient, daylight);
     uniforms.uSunLight.value.copy(sunlight.color).multiplyScalar(sunlight.intensity * 0.65);
 

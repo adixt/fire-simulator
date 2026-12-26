@@ -45,5 +45,6 @@ export function bindHudEvents({ weatherInputs, menu, continueBtn, handlers, setT
     card.addEventListener('click', () => handlers.chooseMission(card.dataset.mission));
   }
   byId('btn-lightning').addEventListener('click', handlers.triggerLightning);
+  byId('chk-day-cycle').addEventListener('change', event => handlers.setDayCycle(event.currentTarget.checked));
   byId('sel-quality').addEventListener('change', event => handlers.selectQuality(event.currentTarget.value));
 }

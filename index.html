@@ -132,6 +132,12 @@
       <label for="sl-rh">Bazowa wilgotność (RH) <span id="val-rh">28%</span></label>
       <input id="sl-rh" type="range" min="8" max="85" step="1" value="28" />
     </div>
+    <div class="control-row toggle-row">
+      <label class="toggle-label" for="chk-day-cycle" title="Włącz cykl dobowy (dzień/noc i dobowe zmiany pogody). Wyłączone = stałe oświetlenie dzienne.">
+        <input id="chk-day-cycle" type="checkbox" />
+        Upływ czasu (dzień/noc)
+      </label>
+    </div>
     <div class="control-row">
       <label>Jakość grafiki</label>
       <select id="sel-quality">
@@ -196,7 +202,7 @@
         <span id="forecast-event" class="tag-calm">Stabilnie</span>
       </div>
       <div class="forecast-conditions">
-        <span><time id="day-clock">08:00</time> <strong id="day-phase">Dzień</strong></span>
+        <span><time id="day-clock">10:00</time> <strong id="day-phase">Stały dzień</strong></span>
         <span>RH <strong id="current-rh">28%</strong></span>
       </div>
       <div id="forecast-text" class="small-text">Brak gwałtownych zmian wiatru.</div>

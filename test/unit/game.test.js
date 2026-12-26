@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { HALF_WORLD } from '../../src/config.js';
 import { createDropRoute, isAirDropTool } from '../../src/game/air-drop.js';
-import { DAY_LENGTH_SECONDS, sampleDayCycle } from '../../src/game/day-cycle.js';
+import { DAY_LENGTH_SECONDS, sampleDayCycle, sampleStaticDay } from '../../src/game/day-cycle.js';
 import { createMission } from '../../src/game/mission.js';
 import { createStorm } from '../../src/game/storm.js';
 import { createTools } from '../../src/game/tools.js';
@@ -156,5 +156,16 @@ test('one accelerated day wraps its clock and preserves the baseline of weather 
   assert.ok(night.weather.windSpeed < base.windSpeed && noon.weather.windSpeed > base.windSpeed);
   assert.ok(noon.weather.burnPeriod > dusk.weather.burnPeriod);
   assert.equal(night.weather.windDir, 270);
+  assert.deepEqual(base, { rh: 30, windSpeed: 26, windDir: 270 });
+});
+
+test('static daytime keeps bright daylight and unmodified baseline weather', () => {
+  const base = { rh: 30, windSpeed: 26, windDir: 270 };
+  const day = sampleStaticDay(base);
+  assert.equal(day.time, '10:00');
+  assert.equal(day.phase, 'Stały dzień');
+  assert.equal(day.daylight, 1);
+  assert.equal(day.twilight, 0);
+  assert.deepEqual(day.weather, { windSpeed: 26, windDir: 270, rh: 30, burnPeriod: 0 });
   assert.deepEqual(base, { rh: 30, windSpeed: 26, windDir: 270 });
 });
