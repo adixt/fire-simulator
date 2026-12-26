@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Scene } from 'three';
 import { MAX_DROP_LENGTH, createDropRoute } from '../../src/game/air-drop.js';
-import { TRUCK_CANNON_RANGE, TRUCK_WATER_MAX, createGroundFleet } from '../../src/game/ground-fleet.js';
+import { TRUCK_CANNON_RANGE, TRUCK_WATER_MAX, createGroundFleet, findNearestWaterSource } from '../../src/game/ground-fleet.js';
 import { findGroundPath, groundSpeed, planGroundRoute, validateWorkPath } from '../../src/game/ground-route.js';
 import { MISSIONS } from '../../src/game/scenarios.js';
 import { RETARDANT_RELOAD_SECONDS, createAircraft } from '../../src/render/aircraft.js';
@@ -298,4 +298,26 @@ test('air drop routes clamp to MAX_DROP_LENGTH and multi-aircraft fleets enforce
   aircraft.update(RETARDANT_RELOAD_SECONDS + 2);
   assert.equal(aircraft.canDispatch('retardant', shortRoute), true);
   assert.equal(aircraft.fleetStatus.retardant.ready, 2);
+});
+
+test('all missions configure unified fleets and fire trucks refill at intact water tanks before falling back to rivers', () => {
+  for (const mission of Object.values(MISSIONS)) {
+    assert.ok(mission.fleet, mission.id);
+    assert.equal(mission.maxDropLength, 85, mission.id);
+    assert.equal(mission.truckCannon, true, mission.id);
+    assert.equal(mission.truckWaterTank, true, mission.id);
+    const lanes = findRiverLanes(generateWorldData(mission));
+    assert.ok(lanes.length > 0, mission.id);
+  }
+
+  const river = [{ x: -60, z: 0 }];
+  const intactTank = [{ type: 'tank', x: 20, z: 0, destroyed: false }];
+  const nearTank = findNearestWaterSource(0, 0, river, intactTank, () => plain);
+  assert.ok(Math.abs(nearTank.x - 14) < 1e-6 && Math.abs(nearTank.z) < 1e-6);
+
+  const destroyedTank = [{ type: 'tank', x: 20, z: 0, destroyed: true }];
+  assert.deepEqual(findNearestWaterSource(0, 0, river, destroyedTank, () => plain), river[0]);
+
+  const burningSample = x => ({ ...plain, heat: x > 5 ? 400 : 22 });
+  assert.deepEqual(findNearestWaterSource(0, 0, river, intactTank, burningSample), river[0]);
 });
