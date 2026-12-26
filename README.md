@@ -21,20 +21,28 @@ Trójwymiarowy symulator rozprzestrzeniania się pożarów lasu w przeglądarce.
 | `src/render/` | Scena Three.js, shadery, efekty i ustawienia jakości grafiki |
 | `src/game/` | Scenariusze, budżet, cele misji, narzędzia i zdarzenia burzowe |
 | `src/ui/`, `src/audio/` | HUD, minimapa, obsługa sterowania i Web Audio |
-| `.nojekyll` | Wyłączenie przetwarzania Jekyll na GitHub Pages |
+| `test/` | Testy jednostkowe, integracja Web Workera i scenariusz E2E |
+| `.github/workflows/pages.yml` | Weryfikacja zmian i publikacja sprawdzonego artefaktu |
 
-## Uruchomienie na GitHub Pages
+## GitHub Pages
 
-1. Umieść pliki projektu wraz z podkatalogami w katalogu głównym repozytorium na GitHubie.
-2. Włącz **Settings → Pages → Deploy from a branch (`main` / `/(root)`)**.
+Repozytorium używa źródła **Settings → Pages → GitHub Actions**. Workflow uruchamia testy Node i Playwright, a po udanym przebiegu dla `main` publikuje zawartość `dist/`. Artefakt zawiera aplikację i lokalną kopię Three.js, z której korzystają też testy przeglądarkowe.
 
-## Testowanie lokalne
+## Testowanie i podgląd
 
-Uruchom lokalny serwer HTTP w katalogu głównym projektu.
+Zainstaluj Node.js 26 i wykonaj `npm ci`.
 
-```bash
-python3 -m http.server 8000
-```
-Następnie otwórz `http://localhost:8000`.
+| Polecenie | Zakres |
+| --- | --- |
+| `npm test` | Testy jednostkowe i integracyjne uruchamiane kolejno |
+| `npm run test:unit` | Reguły misji, fizyka komórek, teren, rendering i dźwięk |
+| `npm run test:integration` | Web Worker, transfer buforów, tekstury i restart misji |
+| `npm run test:coverage` | Raport pokrycia modułów aplikacji wykonanych przez testy Node |
+| `npm run test:e2e` | Budowa strony i test doświadczenia gracza w jednej przeglądarce |
+| `npm run test:all` | Testy Node, a potem E2E |
+
+Przed pierwszym lokalnym E2E wykonaj `npx playwright install chromium`. Jeżeli masz już Edge, możesz ustawić `PLAYWRIGHT_CHANNEL=msedge` i użyć tej przeglądarki. Na słabszej maszynie wystarczy uruchomić `npm test` lokalnie i sprawdzić wynik E2E w GitHub Actions. Playwright używa jednego workera.
+
+Aby obejrzeć artefakt lokalnie, wykonaj `npm run build` i `npm run preview`, a potem otwórz `http://127.0.0.1:4173/fire-simulator/`.
 
 Jesus is Lord
