@@ -192,6 +192,7 @@
           <button id="btn-clear-units" type="button" class="btn-mini">🧹 Wyczyść flotę</button>
           <button id="btn-toggle-buildings" type="button" class="btn-mini">🏗️ Zabudowa</button>
         </div>
+        <button id="btn-random-mission" type="button" class="btn-action" style="margin-top:6px">🎯 Losowa Misja (Wyzwanie)</button>
       </div>
       <div class="divider"></div>
       <div class="section-title">DŹWIĘK</div>
@@ -306,12 +307,15 @@
           <h1>PYROSIM 3D</h1>
           <p class="subtitle">Symulator pożarów lasu • 224×224 Termodynamika 3-warstwowa • Web Worker + Active Tile Chunking</p>
         </div>
-        <button id="btn-close-menu" class="btn-icon">✕</button>
+        <div class="modal-header-actions">
+          <button id="btn-menu-random-mission" type="button" class="btn-mini btn-random-header">🎯 Losowa Misja</button>
+          <button id="btn-close-menu" class="btn-icon">✕</button>
+        </div>
       </div>
 
       <div class="mission-grid">
         <div class="mission-card" data-mission="sandbox">
-          <div class="m-tag">SANDBOX</div>
+          <div class="m-card-head"><div class="m-tag">SANDBOX</div></div>
           <h3>Laboratorium Fizyczne</h3>
           <p>Nieograniczony budżet, pełna kontrola pogody, inspekcja kafli CPU, kamera FLIR i testy ognia zaporowego.</p>
           <ul>
@@ -323,7 +327,7 @@
         </div>
 
         <div class="mission-card" data-mission="village">
-          <div class="m-tag warn">MISJA 1</div>
+          <div class="m-card-head"><div class="m-tag warn">MISJA 1</div><span class="m-record hidden" data-record-for="village"></span></div>
           <h3>Obrona Osady „Bór”</h3>
           <p>Silny wiatr pcha pożar w stronę 6 zabudowań za rzeką. Żagwie potrafią przeskoczyć wodę — pilnuj przyczółka!</p>
           <ul>
@@ -335,7 +339,7 @@
         </div>
 
         <div class="mission-card" data-mission="canyon">
-          <div class="m-tag danger">MISJA 2</div>
+          <div class="m-card-head"><div class="m-tag danger">MISJA 2</div><span class="m-record hidden" data-record-for="canyon"></span></div>
           <h3>Tartak w Wąwozie</h3>
           <p>Ogień u podnóża stromego zbocza rozpędza się przez efekt kominowy. Wykorzystaj ogień zaporowy i retardant.</p>
           <ul>
@@ -347,7 +351,7 @@
         </div>
 
         <div class="mission-card" data-mission="storm">
-          <div class="m-tag storm">MISJA 3</div>
+          <div class="m-card-head"><div class="m-tag storm">MISJA 3</div><span class="m-record hidden" data-record-for="storm"></span></div>
           <h3>Sucha Burza nad Rezerwatem</h3>
           <p>Cykliczne uderzenia piorunów i nagłe zmiany kierunku wiatru. Ogranicz obszar spalonego starodrzewu.</p>
           <ul>
@@ -356,6 +360,30 @@
             <li>Budżet: 1400 pkt • Dynamiczne pioruny</li>
           </ul>
           <button class="btn-primary">Rozpocznij Misję 3</button>
+        </div>
+
+        <div class="mission-card" data-mission="pass">
+          <div class="m-card-head"><div class="m-tag wind">MISJA 4</div><span class="m-record hidden" data-record-for="pass"></span></div>
+          <h3>Przełęcz Wiatrów</h3>
+          <p>Zmienny wiatr fenowy zagraża dwóm osadom po obu stronach rzeki. Przerzucaj flotę mostami i używaj przeciwognia.</p>
+          <ul>
+            <li>Cel: Ocal min. 4/6 budynków przez 3:20 min</li>
+            <li>Flota: 2 buldożery • 3 wozy • 2 Canadairy • 1 Phos-Chek • 1 śmigłowiec • 2 mosty</li>
+            <li>Budżet: 1350 pkt • Zwroty wiatru</li>
+          </ul>
+          <button class="btn-primary">Rozpocznij Misję 4</button>
+        </div>
+
+        <div class="mission-card" data-mission="nightwatch">
+          <div class="m-card-head"><div class="m-tag night">MISJA 5</div><span class="m-record hidden" data-record-for="nightwatch"></span></div>
+          <h3>Nocne Dogaszanie</h3>
+          <p>Nocna akcja z ukrytymi zarzewiami w zgliszczach. Użyj FLIR, wozów i 2 śmigłowców Bambi zanim wiatr wznieci pożar.</p>
+          <ul>
+            <li>Cel: Ocal min. 3/4 obiekty przez 3 min</li>
+            <li>Flota: 2 buldożery • 3 wozy • 1 Canadair • 1 Phos-Chek • 2 śmigłowce • 1 most</li>
+            <li>Budżet: 1150 pkt • Cykl dobowy WŁ.</li>
+          </ul>
+          <button class="btn-primary">Rozpocznij Misję 5</button>
         </div>
       </div>
 

@@ -18,22 +18,26 @@ export function createStorm({ onLightning, onWindChange }) {
     pendingWindDir = null;
   }
 
-  function tick(dt, currentWindDir) {
-    lightningTimer -= dt;
-    if (lightningTimer <= 0) {
-      lightningTimer = 18 + Math.random() * 14;
-      onLightning(createLightning(28));
+  function tick(dt, currentWindDir, { lightning = true, windShifts = true } = {}) {
+    if (lightning) {
+      lightningTimer -= dt;
+      if (lightningTimer <= 0) {
+        lightningTimer = 18 + Math.random() * 14;
+        onLightning(createLightning(28));
+      }
     }
 
-    windTimer -= dt;
-    if (windTimer <= 20 && pendingWindDir === null) {
-      pendingWindDir = (currentWindDir + 35 + Math.floor(Math.random() * 45)) % 360;
-    }
-    if (windTimer <= 0) {
-      windTimer = 30;
-      const windDir = pendingWindDir ?? (currentWindDir + 35 + Math.floor(Math.random() * 45)) % 360;
-      pendingWindDir = null;
-      onWindChange(windDir);
+    if (windShifts) {
+      windTimer -= dt;
+      if (windTimer <= 20 && pendingWindDir === null) {
+        pendingWindDir = (currentWindDir + 35 + Math.floor(Math.random() * 45)) % 360;
+      }
+      if (windTimer <= 0) {
+        windTimer = 30;
+        const windDir = pendingWindDir ?? (currentWindDir + 35 + Math.floor(Math.random() * 45)) % 360;
+        pendingWindDir = null;
+        onWindChange(windDir);
+      }
     }
   }
 

@@ -343,3 +343,16 @@ test('snapshot separates active fire cells and rekindle risk from harmless cooli
   stats = encodeSnapshot(state, buffers);
   assert.equal(stats.activeFireCells, 1);
 });
+
+test('hotspot action seeds ember heat, char, and dried fuel while skipping river cells', () => {
+  const state = flatState();
+  const fuBefore = state.Fu[INDEX];
+  const mgBefore = state.Mg[INDEX];
+  applyAction(state, { action: 'hotspot', gx: CENTRE.gx, gz: CENTRE.gz, radius: 2, heat: 360 });
+  assert.ok(state.emberHeat[INDEX] > 300);
+  assert.ok(state.charMap[INDEX] > 0.6);
+  assert.ok(state.Fu[INDEX] < fuBefore * 0.5);
+  assert.ok(state.Mg[INDEX] <= Math.min(mgBefore, 0.14) + 1e-6);
+  assert.equal(state.emberHeat[INDEX + 1], 0);
+  assert.equal(state.charMap[INDEX + 1], 0);
+});

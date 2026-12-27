@@ -67,7 +67,8 @@ export function createWorkerClient({ onSnapshot, onInspect, onError }) {
       fuelG: world.fuelG,
       fuelU: world.fuelU,
       fuelC: world.fuelC,
-      initialFires: mission.initialFires.map(({ x, z, r }) => ({ ...worldToGrid(x, z), r }))
+      initialFires: mission.initialFires.map(({ x, z, r }) => ({ ...worldToGrid(x, z), r })),
+      initialHotspots: (mission.initialHotspots ?? []).map(({ x, z, r = 4, heat = 360 }) => ({ ...worldToGrid(x, z), r, heat }))
     });
   }
 

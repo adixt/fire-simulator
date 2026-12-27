@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { GRID_N, HALF_WORLD } from '../../src/config.js';
-import { MISSIONS } from '../../src/game/scenarios.js';
+import { MISSIONS, createRandomMission } from '../../src/game/scenarios.js';
 import { gridToWorld, sampleHeightWorld, worldToGrid } from '../../src/world/coordinates.js';
 import { generateWorldData } from '../../src/world/generate.js';
 import { sampleGround } from '../../src/world/ground-sample.js';
@@ -54,7 +54,7 @@ for (const mission of Object.values(MISSIONS)) {
 }
 
 test('missions generate the configured river bridges sampled as passable road without breaking mask separation', () => {
-  const expected = { sandbox: 2, village: 1, canyon: 0, storm: 2 };
+  const expected = { sandbox: 2, village: 1, canyon: 0, storm: 2, pass: 2, nightwatch: 1 };
   const emptyTextures = {
     stateData: new Uint8Array(GRID_N * GRID_N * 4),
     crownData: new Uint8Array(GRID_N * GRID_N * 4)
@@ -74,5 +74,21 @@ test('missions generate the configured river bridges sampled as passable road wi
     }
     if (count > 0) assert.ok(bridgeCells > 20, id);
     else assert.equal(bridgeCells, 0, id);
+  }
+});
+
+test('createRandomMission builds clean terrain masks and flat building foundations', () => {
+  const randomMission = createRandomMission(4242);
+  const world = generateWorldData(randomMission);
+  assert.equal(randomMission.id, 'random');
+  assert.equal(randomMission.buildings.length, 4);
+  for (const { x, z, type } of randomMission.buildings) {
+    const { gx, gz } = worldToGrid(x, z);
+    assert.equal(world.riverMask[gz * GRID_N + gx], 0, type);
+    const foundation = [sampleHeightWorld(world, x, z)];
+    for (const [dx, dz] of [[4, 0], [-4, 0], [0, 4], [0, -4]]) {
+      foundation.push(sampleHeightWorld(world, x + dx, z + dz));
+    }
+    assert.ok(Math.max(...foundation) - Math.min(...foundation) < 0.01, type);
   }
 });

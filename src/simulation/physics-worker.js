@@ -19,7 +19,16 @@ self.onmessage = (event) => {
     epoch = message.epoch;
     state = createState(message);
     for (const { gx, gz, r } of message.initialFires) {
-      applyAction(state, { action: 'ignite', gx, gz, radius: r, strength: 1 });
+      applyAction(state, { action: 'ignite', gx: gx | 0, gz: gz | 0, radius: r, strength: 1 });
+    }
+    for (const { gx, gz, r = 4, heat = 360 } of message.initialHotspots ?? []) {
+      applyAction(state, {
+        action: 'hotspot',
+        gx: gx | 0,
+        gz: gz | 0,
+        radius: Math.max(1, Number(r) || 4),
+        heat: Math.max(0, Number(heat) || 360)
+      });
     }
     self.postMessage({ type: 'ready', epoch });
     return;

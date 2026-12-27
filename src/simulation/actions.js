@@ -99,6 +99,12 @@ export function applyAction(state, cmd) {
         Tc[i] = Math.min(Tc[i], 90);
         emberHeat[i] *= 0.15;
         charMap[i] = Math.max(charMap[i], 0.35);
+      } else if (cmd.action === 'hotspot') {
+        const heat = Math.max(0, Number(cmd.heat) || 360);
+        emberHeat[i] = Math.max(emberHeat[i], heat * (0.55 + 0.45 * falloff));
+        charMap[i] = Math.max(charMap[i], 0.72 * (0.6 + 0.4 * falloff));
+        Fu[i] *= 0.25;
+        Mg[i] = Math.min(Mg[i], 0.14);
       }
     }
   }
