@@ -3,14 +3,33 @@ import { TRUCK_CANNON_RANGE } from '../game/ground-fleet.js';
 import { GROUND_TOOLS } from '../game/ground-route.js';
 
 const RING_SEGMENTS = 48;
+const MAX_ROUTE_POINTS = 512;
 
 function makeTerrainLine(color, opacity, renderOrder = 18) {
   const geom = new THREE.BufferGeometry();
+  const pos = new THREE.BufferAttribute(new Float32Array(MAX_ROUTE_POINTS * 3), 3);
+  pos.setUsage(THREE.DynamicDrawUsage);
+  geom.setAttribute('position', pos);
+  geom.setDrawRange(0, 0);
   const mat = new THREE.LineBasicMaterial({ color, transparent: true, opacity, depthTest: false, depthWrite: false });
   const line = new THREE.Line(geom, mat);
   line.frustumCulled = false;
   line.renderOrder = renderOrder;
   return line;
+}
+
+function setLinePoints(line, coords) {
+  const count = Math.floor(coords.length / 3);
+  let pos = line.geometry.attributes.position;
+  if (count > pos.count) {
+    const nextCap = Math.max(count, pos.count * 2);
+    pos = new THREE.BufferAttribute(new Float32Array(nextCap * 3), 3);
+    pos.setUsage(THREE.DynamicDrawUsage);
+    line.geometry.setAttribute('position', pos);
+  }
+  pos.array.set(coords);
+  pos.needsUpdate = true;
+  line.geometry.setDrawRange(0, count);
 }
 
 function makeRangeRing(color, opacity, renderOrder = 17) {
@@ -64,10 +83,7 @@ export function createUnitOverlays(scene, sampleHeight) {
     for (const p of points) {
       coords.push(p.x, sampleHeight(p.x, p.z) + 1.05, p.z);
     }
-    approachLine.geometry.dispose();
-    const geom = new THREE.BufferGeometry();
-    geom.setAttribute('position', new THREE.Float32BufferAttribute(coords, 3));
-    approachLine.geometry = geom;
+    setLinePoints(approachLine, coords);
     approachLine.material.color.setHex(GROUND_TOOLS[tool]?.color ?? 0xffffff);
     approachLine.visible = true;
   }
@@ -105,10 +121,7 @@ export function createUnitOverlays(scene, sampleHeight) {
           }
         }
       }
-      line.geometry.dispose();
-      const geom = new THREE.BufferGeometry();
-      geom.setAttribute('position', new THREE.Float32BufferAttribute(coords, 3));
-      line.geometry = geom;
+      setLinePoints(line, coords);
       const isSelected = id === selectedUnitId;
       line.material.color.setHex(unit.status === 'refilling' ? 0x38d9f5 : GROUND_TOOLS[unit.tool].color);
       line.material.opacity = isSelected ? 0.95 : 0.42;

@@ -7,6 +7,7 @@ import { createAircraft } from '../../src/render/aircraft.js';
 import { createBuildingModels } from '../../src/render/building-models.js';
 import { createDaylight } from '../../src/render/daylight.js';
 import { createEmberParticles } from '../../src/render/ember-particles.js';
+import { createFlames } from '../../src/render/flames.js';
 import { FLIR_MAX, FLIR_MIN, FLIR_STOPS, flirPosition } from '../../src/render/flir-palette.js';
 import { createGroundVehicles } from '../../src/render/ground-vehicles.js';
 import { createHelicopters } from '../../src/render/helicopter.js';
@@ -228,7 +229,11 @@ test('unit overlays render queued route segments and water splash emits extra st
   overlays.update(units, 'truck-1', null);
   const lines = scene.children.filter(obj => obj.isLine && !obj.isLineLoop && obj.visible);
   assert.equal(lines.length, 1);
-  assert.equal(lines[0].geometry.attributes.position.count, 3);
+  assert.equal(lines[0].geometry.drawRange.count, 3);
+  const initialGeom = lines[0].geometry;
+  units.get('truck-1').x = 2;
+  overlays.update(units, 'truck-1', null);
+  assert.equal(lines[0].geometry, initialGeom);
   overlays.clear();
 
   const smokeScene = new Scene();
@@ -241,4 +246,62 @@ test('unit overlays render queued route segments and water splash emits extra st
     if (colors[i * 3] > 0.8) active++;
   }
   assert.ok(active >= 10, `expected splash + hot steam puffs >= 10, got ${active}`);
+});
+
+test('flames skip sleeping tiles and ground vehicles animate water foam droplets without changing pickables', () => {
+  const flameScene = new Scene();
+  const uniforms = { uTime: { value: 0 }, uViewMode: { value: 0 } };
+  const flames = createFlames(flameScene, uniforms);
+  const N = 224;
+  const TILES = 14;
+  const stateData = new Uint8Array(N * N * 4);
+  const crownData = new Uint8Array(N * N * 4);
+  const windData = new Uint8Array(80 * 80 * 4).fill(127);
+  const tileMaskData = new Uint8Array(TILES * TILES);
+
+  // Hot cell inside tile (1, 1) -> gx=24, gz=24 (aligned with stride=2 and stride=3)
+  stateData[(24 * N + 24) * 4] = 200;
+  flames.update({ stateData, crownData, windData, tileMaskData }, () => 5, 'medium');
+  assert.equal(flames.mesh.count, 0);
+
+  tileMaskData[1 * TILES + 1] = 255;
+  flames.update({ stateData, crownData, windData, tileMaskData }, () => 5, 'medium');
+  assert.ok(flames.mesh.count >= 1);
+
+  // Under huge fire (> 40 active tiles), southern active tile still gets flame instances
+  for (let t = 0; t < 45; t++) tileMaskData[t] = 255;
+  tileMaskData[12 * TILES + 12] = 255;
+  stateData[(198 * N + 198) * 4] = 220;
+  flames.update({ stateData, crownData, windData, tileMaskData }, () => 5, 'medium');
+  assert.ok(flames.mesh.count >= 2);
+
+  // Ground vehicle foam droplets animate along spray arc while pickables stay intact
+  const vScene = new Scene();
+  const vehicles = createGroundVehicles(vScene, () => 4);
+  const units = new Map([
+    ['truck-1', {
+      id: 'truck-1', tool: 'truck', x: 0, z: 0, heading: 0, status: 'defending',
+      sprayTarget: { x: 14, z: 0, timer: 0.5 }
+    }],
+    ['firebreak-1', {
+      id: 'firebreak-1', tool: 'firebreak', x: -10, z: 0, heading: 0, status: 'working',
+      sprayTarget: null
+    }]
+  ]);
+  vehicles.update(units, 0);
+  const dropletObj = vScene.children.find(obj => obj.isPoints);
+  assert.ok(dropletObj && dropletObj.visible);
+  const x0 = dropletObj.geometry.attributes.position.array[0];
+  vehicles.update(units, 0.25);
+  assert.notEqual(dropletObj.geometry.attributes.position.array[0], x0);
+  assert.equal(vehicles.getPickables().length, 2);
+
+  units.get('truck-1').sprayTarget = null;
+  vehicles.update(units, 0.5);
+  assert.equal(dropletObj.visible, false);
+
+  const dustScene = new Scene();
+  const dust = createSmokeParticles(dustScene);
+  dust.spawnDirtDust(0, 5, 0);
+  assert.ok(dustScene.children[0].geometry.attributes.color.array[0] > 0.4);
 });
