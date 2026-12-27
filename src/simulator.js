@@ -222,6 +222,7 @@ export function startSimulator(canvas, minimapCanvas) {
         }
         playWaterSpray(0.75);
       } else {
+        layers.particles.spawnDirtDust(unit.x, sampleHeight(unit.x, unit.z), unit.z);
         playBulldozerScrape();
       }
     },
@@ -374,6 +375,71 @@ export function startSimulator(canvas, minimapCanvas) {
     refreshUnits();
   }
 
+  function cycleUnit(dir = 1, toolFilter = null) {
+    const ids = toolFilter
+      ? [...groundFleet.units.entries()].filter(([, u]) => u.tool === toolFilter).map(([id]) => id)
+      : [...groundFleet.units.keys()];
+    if (!ids.length) {
+      if (toolFilter) {
+        selectTool(toolFilter);
+        hud.showToast('Brak aktywnych jednostek tego typu — wybrano narzędzie.');
+      }
+      return;
+    }
+    const idx = selectedUnitId ? ids.indexOf(selectedUnitId) : -1;
+    const nextId = idx === -1
+      ? (dir > 0 ? ids[0] : ids[ids.length - 1])
+      : ids[(idx + dir + ids.length) % ids.length];
+    selectedUnitId = nextId;
+    const unit = groundFleet.units.get(nextId);
+    viewport.moveTarget(unit.x, sampleHeight(unit.x, unit.z), unit.z);
+    if (activeTool !== unit.tool) {
+      activeTool = unit.tool;
+      hud.selectTool(unit.tool);
+    }
+    refreshUnits();
+    drawMinimap();
+  }
+
+  function focusNearestThreat() {
+    const threatened = mission.buildings.find(b => b.threatened && !b.destroyed);
+    if (threatened) {
+      viewport.moveTarget(threatened.x, sampleHeight(threatened.x, threatened.z), threatened.z);
+      drawMinimap();
+      return;
+    }
+    let bestFire = null;
+    let bestFireTemp = 0;
+    let bestEmber = null;
+    let bestEmberHeat = 0;
+    for (let gz = 2; gz < GRID_N - 2; gz += 4) {
+      for (let gx = 2; gx < GRID_N - 2; gx += 4) {
+        const o = (gz * GRID_N + gx) * 4;
+        const temp = T_AMB + Math.max(
+          (textures.stateData[o] * SURFACE_TEMPERATURE_SPAN) / 255,
+          (textures.crownData[o] * CROWN_TEMPERATURE_SPAN) / 255
+        );
+        if (temp >= 180 && temp > bestFireTemp) {
+          bestFireTemp = temp;
+          bestFire = { gx, gz };
+        }
+        const ember = (textures.crownData[o + 2] * HOTSPOT_TEMPERATURE_SPAN) / 255;
+        if (ember >= VISIBLE_EMBER_HEAT && ember > bestEmberHeat) {
+          bestEmberHeat = ember;
+          bestEmber = { gx, gz };
+        }
+      }
+    }
+    const target = bestFire ?? bestEmber;
+    if (!target) {
+      hud.showToast('Brak aktywnych zagrożeń na mapie.');
+      return;
+    }
+    const p = gridToWorld(target.gx, target.gz);
+    viewport.moveTarget(p.x, sampleHeight(p.x, p.z), p.z);
+    drawMinimap();
+  }
+
   const { keysHeld, cancelGesture } = bindMapInput(canvas, {
     scene: viewport.scene, camera: viewport.camera, getTerrain: () => layers.terrain.mesh,
     getTool: () => activeTool, useTool: tools.use, airDrop: tools.airDrop, groundOrder: tools.groundOrder,
@@ -395,23 +461,10 @@ export function startSimulator(canvas, minimapCanvas) {
     onTogglePrewet: () => {
       if (selectedUnitId) toggleUnitPrewet(selectedUnitId);
     },
-    onCycleUnit: (dir = 1) => {
-      const ids = [...groundFleet.units.keys()];
-      if (!ids.length) return;
-      const idx = selectedUnitId ? ids.indexOf(selectedUnitId) : -1;
-      const nextId = idx === -1
-        ? (dir > 0 ? ids[0] : ids[ids.length - 1])
-        : ids[(idx + dir + ids.length) % ids.length];
-      selectedUnitId = nextId;
-      const unit = groundFleet.units.get(nextId);
-      viewport.moveTarget(unit.x, sampleHeight(unit.x, unit.z), unit.z);
-      if (activeTool !== unit.tool) {
-        activeTool = unit.tool;
-        hud.selectTool(unit.tool);
-      }
-      refreshUnits();
-      drawMinimap();
-    },
+    onCycleUnit: (dir = 1) => cycleUnit(dir),
+    onCycleUnitGroup: tool => cycleUnit(1, tool),
+    onToggleFlir: () => selectView(view === 'flir' ? 'normal' : 'flir'),
+    onFocusThreat: () => focusNearestThreat(),
     getPickableUnits: () => layers.groundVehicles.getPickables(),
     onPickUnit: (unitId, { keepSelected = false } = {}) => {
       const unit = groundFleet.units.get(unitId);
@@ -683,7 +736,7 @@ export function startSimulator(canvas, minimapCanvas) {
       worker.step(Math.min(0.14, simDt * 1.35), mission.buildingCells, currentEnv());
       uniforms.uTime.value += rawDt;
       groundFleet.update(simDt);
-      layers.updateSimulation(simDt, textures.windData, groundFleet.units);
+      layers.updateSimulation(simDt, textures.windData, groundFleet.units, uniforms.uTime.value);
       layers.rain.update(simDt, rainAmt, day.weather.windSpeed, day.weather.windDir, viewport.getCameraMarker());
       audio.update(mission.stats.totalPowerMW, day.weather.windSpeed, rawDt, rainAmt);
       viewport.setDaylight(day, mission.stats.totalPowerMW);
@@ -702,7 +755,7 @@ export function startSimulator(canvas, minimapCanvas) {
       }
     }
 
-    layers.groundVehicles.update(groundFleet.units);
+    layers.groundVehicles.update(groundFleet.units, uniforms.uTime.value);
     layers.unitOverlays.update(groundFleet.units, selectedUnitId, hoverTruckPoint);
 
     if (quality.tick(Math.min(5, frameDt))) {

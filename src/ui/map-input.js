@@ -17,6 +17,7 @@ export function bindMapInput(canvas, {
   previewGroundOrder = null, validateGroundPreview = null, getMaxDropLength = null,
   onCursorHint = () => {}, onHoverPoint = () => {}, onEscape = () => {},
   onCenterCamera = () => {}, onCycleUnit = () => {}, onTogglePrewet = () => {},
+  onCycleUnitGroup = () => {}, onToggleFlir = () => {}, onFocusThreat = () => {},
   getPickableUnits = null, onPickUnit = null
 }) {
   let gesture;
@@ -193,6 +194,10 @@ export function bindMapInput(canvas, {
     if (e.code === 'Escape') { cancelGesture(); onEscape(); }
     if (e.code === 'KeyC' && !e.ctrlKey && !e.metaKey && !e.altKey) onCenterCamera();
     if (e.code === 'KeyP' && !e.ctrlKey && !e.metaKey && !e.altKey) onTogglePrewet();
+    if (e.code === 'KeyB' && !e.ctrlKey && !e.metaKey && !e.altKey) onCycleUnitGroup('firebreak');
+    if (e.code === 'KeyT' && !e.ctrlKey && !e.metaKey && !e.altKey) onCycleUnitGroup('truck');
+    if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey && !e.altKey) onToggleFlir();
+    if (e.code === 'KeyF' && !e.ctrlKey && !e.metaKey && !e.altKey) onFocusThreat();
     if (e.code === 'Tab') { e.preventDefault(); onCycleUnit(e.shiftKey ? -1 : 1); }
     if (TOOL_KEYS[e.code]) selectTool(TOOL_KEYS[e.code]);
   });

@@ -143,11 +143,31 @@ export function createSmokeParticles(scene) {
     }
   }
 
+  function spawnDirtDust(wx, wy, wz) {
+    const p = points.geometry.attributes.position.array;
+    const c = points.geometry.attributes.color.array;
+    for (let i = 0; i < 3; i++) {
+      const idx = cursor;
+      cursor = (idx + 1) % MAX_SMOKE;
+      p[idx * 3] = wx + (Math.random() - 0.5) * 3.0;
+      p[idx * 3 + 1] = wy + 0.6 + Math.random() * 0.8;
+      p[idx * 3 + 2] = wz + (Math.random() - 0.5) * 3.0;
+      vx[idx] = (Math.random() - 0.5) * 2.0;
+      vy[idx] = 1.4 + Math.random() * 1.4;
+      vz[idx] = (Math.random() - 0.5) * 2.0;
+      life[idx] = 1.2;
+      c[idx * 3] = 0.54;
+      c[idx * 3 + 1] = 0.41;
+      c[idx * 3 + 2] = 0.27;
+    }
+  }
+
   return {
     spawnSmoke,
     spawnAirDropSteam,
     spawnDropCurtain,
     spawnWaterSplash,
+    spawnDirtDust,
     update,
     clear: () => life.fill(0),
     setVisible: visible => { points.visible = visible; }

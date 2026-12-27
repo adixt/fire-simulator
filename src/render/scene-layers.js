@@ -88,13 +88,13 @@ export function createSceneLayers({
     lightning.update(rawDt);
   }
 
-  function updateSimulation(simDt, windData, groundUnits) {
+  function updateSimulation(simDt, windData, groundUnits, timeSec = 0) {
     particles.update(simDt, flames.mesh, windData, sampleHeight);
     forest.update(simDt);
     windArrows.update(windData, sampleHeight);
     aircraft.update(simDt);
     helicopters.update(simDt);
-    groundVehicles.update(groundUnits);
+    groundVehicles.update(groundUnits, timeSec);
   }
 
   function setViewMode(mode) {

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CELL_SIZE, FLUID_N, GRID_N, HALF_WORLD } from '../config.js';
+import { CELL_SIZE, FLUID_N, GRID_N, HALF_WORLD, TILE_SIZE, TILES_N } from '../config.js';
 
 const MAX_FLAMES = 1600;
 
@@ -70,34 +70,68 @@ export function createFlames(scene, sharedUniforms) {
 
   const flameTransform = new THREE.Object3D();
 
-  function update({ stateData, crownData, windData }, sampleHeightWorld, effectiveQuality) {
+  function addFlameCell(gx, gz, stateData, crownData, windData, sampleHeightWorld, count) {
+    const i = gz * GRID_N + gx;
+    const tG = stateData[i * 4];
+    const tC = crownData[i * 4];
+    const tMax = Math.max(tG, tC);
+    if (tMax < 88) return count;
+
+    const wx = -HALF_WORLD + (gx + 0.5) * CELL_SIZE;
+    const wz = -HALF_WORLD + (gz + 0.5) * CELL_SIZE;
+    const wy = sampleHeightWorld(wx, wz);
+
+    const fx = Math.min(FLUID_N - 1, (gx * FLUID_N / GRID_N) | 0);
+    const fz = Math.min(FLUID_N - 1, (gz * FLUID_N / GRID_N) | 0);
+    const fi = (fz * FLUID_N + fx) * 4;
+    const wvx = (windData[fi] / 127.5 - 1.0) * 0.65;
+    const wvz = (windData[fi + 1] / 127.5 - 1.0) * 0.65;
+
+    const intensity = (tMax - 80) / 175;
+    const isCrown = tC > tG && tC > 105;
+    flameTransform.position.set(wx, wy + (isCrown ? 3.2 : 0.1), wz);
+    flameTransform.rotation.set(wvz * 0.55, (gx * 17 + gz * 31) % 6.28, -wvx * 0.55);
+    flameTransform.scale.set(0.75 + intensity * 0.9, (isCrown ? 1.55 : 0.8) + intensity * 1.45, 0.75 + intensity * 0.9);
+    flameTransform.updateMatrix();
+    flameMesh.setMatrixAt(count, flameTransform.matrix);
+    return count + 1;
+  }
+
+  function update({ stateData, crownData, windData, tileMaskData }, sampleHeightWorld, effectiveQuality) {
     let count = 0;
-    const stride = effectiveQuality === 'low' ? 3 : 2;
-    for (let gz = 2; gz < GRID_N - 2 && count < MAX_FLAMES; gz += stride) {
-      for (let gx = 2; gx < GRID_N - 2 && count < MAX_FLAMES; gx += stride) {
-        const i = gz * GRID_N + gx;
-        const tG = stateData[i * 4];
-        const tC = crownData[i * 4];
-        const tMax = Math.max(tG, tC);
-        if (tMax < 88) continue;
-
-        const wx = -HALF_WORLD + (gx + 0.5) * CELL_SIZE;
-        const wz = -HALF_WORLD + (gz + 0.5) * CELL_SIZE;
-        const wy = sampleHeightWorld(wx, wz);
-
-        const fx = Math.min(FLUID_N - 1, (gx * FLUID_N / GRID_N) | 0);
-        const fz = Math.min(FLUID_N - 1, (gz * FLUID_N / GRID_N) | 0);
-        const fi = (fz * FLUID_N + fx) * 4;
-        const wvx = (windData[fi] / 127.5 - 1.0) * 0.65;
-        const wvz = (windData[fi + 1] / 127.5 - 1.0) * 0.65;
-
-        const intensity = (tMax - 80) / 175;
-        const isCrown = tC > tG && tC > 105;
-        flameTransform.position.set(wx, wy + (isCrown ? 3.2 : 0.1), wz);
-        flameTransform.rotation.set(wvz * 0.55, (gx * 17 + gz * 31) % 6.28, -wvx * 0.55);
-        flameTransform.scale.set(0.75 + intensity * 0.9, (isCrown ? 1.55 : 0.8) + intensity * 1.45, 0.75 + intensity * 0.9);
-        flameTransform.updateMatrix();
-        flameMesh.setMatrixAt(count++, flameTransform.matrix);
+    const baseStride = effectiveQuality === 'low' ? 3 : 2;
+    if (tileMaskData) {
+      let activeTileCount = 0;
+      for (let i = 0; i < tileMaskData.length; i++) {
+        if (tileMaskData[i]) activeTileCount++;
+      }
+      if (activeTileCount === 0) {
+        flameMesh.count = 0;
+        flameMesh.instanceMatrix.needsUpdate = true;
+        return;
+      }
+      const stride = activeTileCount > 70 ? baseStride + 2 : activeTileCount > 36 ? baseStride + 1 : baseStride;
+      for (let tz = 0; tz < TILES_N && count < MAX_FLAMES; tz++) {
+        for (let tx = 0; tx < TILES_N && count < MAX_FLAMES; tx++) {
+          if (!tileMaskData[tz * TILES_N + tx]) continue;
+          const gzMin = Math.max(2, tz * TILE_SIZE);
+          const gzMax = Math.min(GRID_N - 2, gzMin + TILE_SIZE);
+          const gxMin = Math.max(2, tx * TILE_SIZE);
+          const gxMax = Math.min(GRID_N - 2, gxMin + TILE_SIZE);
+          const startZ = gzMin + ((stride - (gzMin % stride)) % stride);
+          const startX = gxMin + ((stride - (gxMin % stride)) % stride);
+          for (let gz = startZ; gz < gzMax && count < MAX_FLAMES; gz += stride) {
+            for (let gx = startX; gx < gxMax && count < MAX_FLAMES; gx += stride) {
+              count = addFlameCell(gx, gz, stateData, crownData, windData, sampleHeightWorld, count);
+            }
+          }
+        }
+      }
+    } else {
+      for (let gz = 2; gz < GRID_N - 2 && count < MAX_FLAMES; gz += baseStride) {
+        for (let gx = 2; gx < GRID_N - 2 && count < MAX_FLAMES; gx += baseStride) {
+          count = addFlameCell(gx, gz, stateData, crownData, windData, sampleHeightWorld, count);
+        }
       }
     }
     flameMesh.count = count;
