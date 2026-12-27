@@ -112,7 +112,7 @@ export function createSmokeParticles(scene) {
     }
   }
 
-  function spawnWaterSplash(wx, wy, wz) {
+  function spawnWaterSplash(wx, wy, wz, heat = 0) {
     const p = points.geometry.attributes.position.array;
     const c = points.geometry.attributes.color.array;
     for (let i = 0; i < 5; i++) {
@@ -128,6 +128,18 @@ export function createSmokeParticles(scene) {
       c[idx * 3] = 0.85;
       c[idx * 3 + 1] = 0.96;
       c[idx * 3 + 2] = 1.0;
+    }
+    if (heat >= 140) {
+      const puffs = Math.min(10, 4 + Math.floor((heat - 140) / 110));
+      for (let i = 0; i < puffs; i++) {
+        spawnSmoke(
+          wx + (Math.random() - 0.5) * 3.5,
+          wy + 1.2 + Math.random() * 1.5,
+          wz + (Math.random() - 0.5) * 3.5,
+          4.2 + Math.random() * 3.5,
+          true
+        );
+      }
     }
   }
 

@@ -79,7 +79,9 @@ export function createUnitOverlays(scene, sampleHeight) {
   function update(units, selectedUnitId, hoverTruckPoint) {
     const activeIds = new Set();
     for (const [id, unit] of units) {
-      if (!unit.path || unit.next >= unit.path.length || unit.status === 'idle' || unit.status === 'defending') {
+      const hasCurrentPath = unit.path && unit.next < unit.path.length && unit.status !== 'idle' && unit.status !== 'defending';
+      const hasQueue = (unit.queuedOrders?.length ?? 0) > 0;
+      if (!hasCurrentPath && !hasQueue) {
         continue;
       }
       activeIds.add(id);
@@ -90,9 +92,18 @@ export function createUnitOverlays(scene, sampleHeight) {
         routeLines.set(id, line);
       }
       const coords = [unit.x, sampleHeight(unit.x, unit.z) + 0.95, unit.z];
-      for (let i = unit.next; i < unit.path.length; i++) {
-        const p = unit.path[i];
-        coords.push(p.x, sampleHeight(p.x, p.z) + 0.95, p.z);
+      if (hasCurrentPath) {
+        for (let i = unit.next; i < unit.path.length; i++) {
+          const p = unit.path[i];
+          coords.push(p.x, sampleHeight(p.x, p.z) + 0.95, p.z);
+        }
+      }
+      if (hasQueue) {
+        for (const order of unit.queuedOrders) {
+          for (const p of order.path) {
+            coords.push(p.x, sampleHeight(p.x, p.z) + 0.95, p.z);
+          }
+        }
       }
       line.geometry.dispose();
       const geom = new THREE.BufferGeometry();

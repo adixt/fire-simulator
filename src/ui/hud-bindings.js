@@ -48,6 +48,11 @@ export function bindHudEvents({ weatherInputs, menu, continueBtn, handlers, setT
   byId('chk-day-cycle').addEventListener('change', event => handlers.setDayCycle(event.currentTarget.checked));
   byId('sel-quality').addEventListener('change', event => handlers.selectQuality(event.currentTarget.value));
   byId('fleet-list').addEventListener('click', event => {
+    const prewetBtn = event.target.closest('[data-unit-prewet]');
+    if (prewetBtn) {
+      handlers.toggleUnitPrewet?.(prewetBtn.dataset.unitId);
+      return;
+    }
     const actionBtn = event.target.closest('[data-unit-action]');
     if (actionBtn) {
       handlers.stopOrRecallUnit(actionBtn.dataset.unitId);

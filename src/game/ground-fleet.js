@@ -13,6 +13,10 @@ const REFILL_PROXIMITY = 14;
 const TANK_STANDOFF = 6;
 const REFILL_RETRY_SECONDS = 3.0;
 const REROUTE_RETRY_SECONDS = 2.0;
+const MAX_QUEUED_ORDERS = 4;
+const PREWET_WATER_COST = 2.5;
+const PREWET_COOLDOWN = 1.6;
+const PREWET_WATER_RESERVE = 20;
 
 export function findNearestWaterSource(wx, wz, riverBanks, buildings, sampleGround, maxHeat = 220) {
   let best = null;
@@ -60,7 +64,7 @@ export function findNearestWaterSource(wx, wz, riverBanks, buildings, sampleGrou
 
 export function createGroundFleet({
   sampleGround, queueAction, onWork,
-  findFireTarget = null, findWaterPoint = null, onCannonFire = null, onAlert = null
+  findFireTarget = null, findDryTarget = null, findWaterPoint = null, onCannonFire = null, onAlert = null
 }) {
   const units = new Map();
   let config = {
@@ -112,11 +116,36 @@ export function createGroundFleet({
     return sampleGround(point.x, point.z).heat >= GROUND_TOOLS[tool].heatLimit;
   }
 
-  function prepare(tool, points, { preferredUnitId } = {}) {
+  function prepare(tool, points, options = {}) {
+    const { preferredUnitId = null, append = false } = options;
     const limit = config.limits[tool] ?? 1;
     const routeOpts = { usePathfinding: config.enablePathfinding };
     let chosenPlan = null;
     let chosenId = null;
+
+    if (append && preferredUnitId && units.has(preferredUnitId)) {
+      const targetUnit = units.get(preferredUnitId);
+      if (targetUnit.tool === tool && targetUnit.status !== 'idle') {
+        if ((targetUnit.queuedOrders?.length ?? 0) >= MAX_QUEUED_ORDERS) {
+          return { error: `Kolejka rozkazów jednostki jest pełna (maks. ${MAX_QUEUED_ORDERS}).` };
+        }
+        const lastQueued = targetUnit.queuedOrders?.at(-1)?.path;
+        const anchor = lastQueued?.length
+          ? lastQueued.at(-1)
+          : targetUnit.path?.length
+            ? targetUnit.path.at(-1)
+            : { x: targetUnit.x, z: targetUnit.z };
+        const plan = planGroundRoute(tool, points, sampleGround, anchor, routeOpts);
+        if (plan.error) return plan;
+        return {
+          ...plan,
+          unitId: targetUnit.id,
+          label: targetUnit.label,
+          append: true,
+          isClickDefend: tool === 'truck' && config.enableTruckCannon && plan.workLength < 4
+        };
+      }
+    }
 
     if (preferredUnitId && units.has(preferredUnitId)) {
       const preferred = units.get(preferredUnitId);
@@ -175,6 +204,15 @@ export function createGroundFleet({
   function dispatch(tool, plan) {
     const id = plan.unitId ?? nextFreeId(tool) ?? (config.limits[tool] === 1 ? tool : `${tool}-1`);
     const existing = units.get(id);
+    if (plan.append && existing && existing.status !== 'idle') {
+      existing.queuedOrders ??= [];
+      existing.queuedOrders.push({
+        path: plan.path,
+        workStart: plan.workStart,
+        defendPoint: plan.isClickDefend ? { ...plan.path.at(-1) } : null
+      });
+      return existing;
+    }
     const unit = existing ?? {
       id,
       label: unitLabel(tool, id),
@@ -185,6 +223,9 @@ export function createGroundFleet({
       water: TRUCK_WATER_MAX,
       maxWater: TRUCK_WATER_MAX,
       cannonCooldown: 0,
+      prewet: false,
+      prewetCooldown: 0,
+      queuedOrders: [],
       sprayTarget: null,
       defendPoint: null,
       resumeOrder: null,
@@ -204,6 +245,7 @@ export function createGroundFleet({
       sinceWork: 0,
       lastWorked: null,
       previous: null,
+      queuedOrders: [],
       defendPoint: plan.isClickDefend ? { ...plan.path.at(-1) } : null,
       resumeOrder: null,
       refillRetryTimer: 0,
@@ -264,10 +306,38 @@ export function createGroundFleet({
     return true;
   }
 
+  function startNextQueuedOrder(unit) {
+    const nextOrder = unit.queuedOrders?.shift();
+    if (!nextOrder || !nextOrder.path?.length) return false;
+    let path = nextOrder.path;
+    let workStart = nextOrder.workStart ?? 0;
+    const first = path[0];
+    if (Math.hypot(first.x - unit.x, first.z - unit.z) > 6) {
+      const routed = config.enablePathfinding
+        ? findGroundPath(unit.tool, unit, first, sampleGround, { avoidHeat: true })
+        : null;
+      const approach = routed ? sampleRoute(routed).path : sampleRoute([unit, first]).path;
+      path = [...approach.slice(0, -1), ...path];
+      workStart = Math.max(0, approach.length - 1 + workStart);
+    }
+    unit.path = path;
+    unit.workStart = workStart;
+    unit.next = workStart ? 1 : 0;
+    unit.status = workStart ? 'moving' : 'working';
+    unit.defendPoint = nextOrder.defendPoint ?? null;
+    unit.delay = 0;
+    unit.sinceWork = 0;
+    unit.lastWorked = null;
+    unit.previous = null;
+    unit.retreating = false;
+    return true;
+  }
+
   function finishRefill(unit) {
     const resume = unit.resumeOrder;
     unit.resumeOrder = null;
     if (!resume) {
+      if (startNextQueuedOrder(unit)) return;
       unit.status = 'idle';
       unit.path = null;
       unit.next = 0;
@@ -295,7 +365,7 @@ export function createGroundFleet({
       unit.next = 1;
       unit.defendPoint = resume.defendPoint;
       unit.status = 'moving';
-    } else {
+    } else if (!startNextQueuedOrder(unit)) {
       unit.status = 'idle';
     }
   }
@@ -388,11 +458,13 @@ export function createGroundFleet({
       }
     }
 
+    let firedAtFire = false;
     if (config.enableTruckCannon && unit.status !== 'refilling' && unit.status !== 'no-water' && unit.status !== 'cut-off' && findFireTarget) {
       unit.cannonCooldown = Math.max(0, unit.cannonCooldown - dt);
       if (unit.cannonCooldown <= 0 && (!config.enableWaterTank || unit.water >= CANNON_WATER_COST)) {
         const target = findFireTarget(unit.x, unit.z, TRUCK_CANNON_RANGE);
         if (target) {
+          firedAtFire = true;
           queueAction({
             action: 'water',
             source: 'ground',
@@ -405,6 +477,29 @@ export function createGroundFleet({
           unit.sprayTarget = { x: target.x, z: target.z, timer: 0.6 };
           unit.cannonCooldown = CANNON_COOLDOWN;
           onCannonFire?.(unit, target);
+        }
+      }
+    }
+
+    if (!firedAtFire && unit.prewet && config.enableTruckCannon && (unit.status === 'defending' || unit.status === 'idle') && findDryTarget) {
+      unit.prewetCooldown = Math.max(0, (unit.prewetCooldown ?? 0) - dt);
+      if (unit.prewetCooldown <= 0 && (!config.enableWaterTank || unit.water >= PREWET_WATER_RESERVE)) {
+        const dryTarget = findDryTarget(unit.x, unit.z, TRUCK_CANNON_RANGE);
+        if (dryTarget) {
+          queueAction({
+            action: 'water',
+            source: 'ground',
+            gx: dryTarget.gx,
+            gz: dryTarget.gz,
+            radius: 5,
+            strength: 0.65
+          });
+          if (config.enableWaterTank) unit.water = Math.max(0, unit.water - PREWET_WATER_COST);
+          unit.sprayTarget = { x: dryTarget.x, z: dryTarget.z, timer: 0.5, prewet: true };
+          unit.prewetCooldown = PREWET_COOLDOWN;
+          onCannonFire?.(unit, { ...dryTarget, prewet: true });
+        } else {
+          unit.prewetCooldown = 0.8;
         }
       }
     }
@@ -486,6 +581,8 @@ export function createGroundFleet({
       unit.retreating = false;
       if (unit.status === 'refilling') {
         if (unit.water >= TRUCK_WATER_MAX) finishRefill(unit);
+      } else if (startNextQueuedOrder(unit)) {
+        return;
       } else if (unit.defendPoint) {
         unit.status = 'defending';
       } else {
@@ -500,6 +597,7 @@ export function createGroundFleet({
     unit.status = 'idle';
     unit.path = null;
     unit.next = 0;
+    unit.queuedOrders = [];
     unit.defendPoint = null;
     unit.resumeOrder = null;
     unit.sprayTarget = null;
@@ -508,6 +606,14 @@ export function createGroundFleet({
     unit.preHazardStatus = null;
     unit.retreating = false;
     return true;
+  }
+
+  function setUnitPrewet(unitId, enabled) {
+    const unit = units.get(unitId);
+    if (!unit || unit.tool !== 'truck') return false;
+    unit.prewet = Boolean(enabled);
+    unit.prewetCooldown = 0;
+    return unit.prewet;
   }
 
   function recallUnit(unitId) {
@@ -527,7 +633,7 @@ export function createGroundFleet({
   }
 
   return {
-    configure, prepare, dispatch, cancelUnit, recallUnit, getSummary, units,
+    configure, prepare, dispatch, cancelUnit, recallUnit, setUnitPrewet, getSummary, units,
     update(dt) { for (const unit of units.values()) updateUnit(unit, dt); },
     clear() { units.clear(); }
   };

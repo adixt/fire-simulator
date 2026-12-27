@@ -456,3 +456,86 @@ test('blocked unit reroutes around fire and standing unit retreats from advancin
   for (let i = 0; i < 15; i++) fleet.update(0.2);
   assert.ok(Math.hypot(defender.x - 0, defender.z - 30) >= 8);
 });
+
+test('selected ground units can queue chained orders with append and clear queue on cancel', () => {
+  const actions = [];
+  const fleet = createGroundFleet({
+    sampleGround: () => plain,
+    queueAction: action => actions.push(action),
+    onWork: () => {}
+  });
+  fleet.configure({ limits: { firebreak: 2, truck: 1 }, enablePathfinding: true });
+
+  const first = fleet.prepare('firebreak', [{ x: 0, z: 0 }, { x: 12, z: 0 }]);
+  fleet.dispatch('firebreak', first);
+  const dozer = fleet.units.get('firebreak-1');
+  assert.equal(dozer.queuedOrders.length, 0);
+
+  const second = fleet.prepare('firebreak', [{ x: 12, z: 0 }, { x: 12, z: 12 }], { preferredUnitId: dozer.id, append: true });
+  assert.equal(second.append, true);
+  assert.equal(second.unitId, dozer.id);
+  fleet.dispatch('firebreak', second);
+  assert.equal(dozer.queuedOrders.length, 1);
+
+  for (let i = 0; i < 60; i++) fleet.update(0.2);
+  assert.equal(dozer.queuedOrders.length, 0);
+  assert.equal(dozer.status, 'idle');
+  assert.ok(Math.hypot(dozer.x - 12, dozer.z - 12) < 1.5);
+  assert.ok(actions.length >= 4);
+
+  const next = fleet.prepare('firebreak', [{ x: 12, z: 12 }, { x: 24, z: 12 }], { preferredUnitId: dozer.id });
+  fleet.dispatch('firebreak', next);
+  const queued = fleet.prepare('firebreak', [{ x: 24, z: 12 }, { x: 24, z: 24 }], { preferredUnitId: dozer.id, append: true });
+  fleet.dispatch('firebreak', queued);
+  assert.equal(dozer.queuedOrders.length, 1);
+  fleet.cancelUnit(dozer.id);
+  assert.equal(dozer.queuedOrders.length, 0);
+  assert.equal(dozer.status, 'idle');
+});
+
+test('fire truck prewet mode wets dry surroundings while keeping a water reserve and prioritizing active fire', () => {
+  const actions = [];
+  const fired = [];
+  let hasFire = false;
+  const fleet = createGroundFleet({
+    sampleGround: () => plain,
+    queueAction: action => actions.push(action),
+    onWork: () => {},
+    findFireTarget: () => hasFire ? { x: 10, z: 0, ...worldToGrid(10, 0), temp: 520 } : null,
+    findDryTarget: () => ({ x: 6, z: 4, ...worldToGrid(6, 4), temp: 22 }),
+    onCannonFire: (_unit, target) => fired.push(target)
+  });
+  fleet.configure({
+    limits: { firebreak: 1, truck: 2 },
+    enablePathfinding: true,
+    enableTruckCannon: true,
+    enableWaterTank: true
+  });
+
+  const plan = fleet.prepare('truck', [{ x: 0, z: 0 }, { x: 0.5, z: 0 }]);
+  fleet.dispatch('truck', plan);
+  const truck = fleet.units.get('truck-1');
+  fleet.update(1.0);
+  assert.equal(truck.status, 'defending');
+  actions.length = 0;
+
+  assert.equal(fleet.setUnitPrewet(truck.id, true), true);
+  fleet.update(0.2);
+  assert.equal(actions.length, 1);
+  assert.equal(fired[0].prewet, true);
+  assert.equal(actions[0].strength, 0.65);
+  assert.ok(truck.water < TRUCK_WATER_MAX);
+
+  // Reserve stops prewet before emptying tank
+  truck.water = 15;
+  fleet.update(2.0);
+  assert.equal(actions.length, 1);
+
+  // Active fire still takes priority and fires normal stronger stream
+  truck.water = 60;
+  hasFire = true;
+  fleet.update(0.2);
+  assert.equal(actions.length, 2);
+  assert.ok(!fired[1].prewet);
+  assert.equal(actions[1].strength, 1.1);
+});

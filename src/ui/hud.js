@@ -288,16 +288,21 @@ export function createHud() {
       return;
     }
 
-    const signature = deployed.map(u => `${u.id}:${u.status}:${Math.round(u.water ?? 100)}:${showWaterTank ? 1 : 0}:${u.id === selectedUnitId ? 1 : 0}`).join('|');
+    const signature = deployed.map(u => `${u.id}:${u.status}:${Math.round(u.water ?? 100)}:${u.prewet ? 1 : 0}:${u.queuedOrders?.length ?? 0}:${showWaterTank ? 1 : 0}:${u.id === selectedUnitId ? 1 : 0}`).join('|');
     if (signature === lastFleetSignature) return;
     lastFleetSignature = signature;
 
     const rows = deployed.map(unit => {
       const icon = unit.tool === 'firebreak' ? '🚜' : '🚒';
-      const statusText = GROUND_STATUS[unit.status] ?? unit.status;
+      const queuedCount = unit.queuedOrders?.length ?? 0;
+      const baseStatus = GROUND_STATUS[unit.status] ?? unit.status;
+      const statusText = queuedCount > 0 ? `${baseStatus} (+${queuedCount})` : baseStatus;
       const waterPct = Math.round(unit.water ?? 100);
       const waterBar = unit.tool === 'truck' && showWaterTank
         ? `<div class="fleet-water-bar"><span>💧${waterPct}%</span><div class="fleet-water-track"><div class="fleet-water-fill${waterPct < 25 ? ' low' : ''}" style="width:${waterPct}%"></div></div></div>`
+        : '';
+      const prewetBtn = unit.tool === 'truck'
+        ? `<button type="button" class="fleet-prewet${unit.prewet ? ' active' : ''}" data-unit-prewet="1" data-unit-id="${unit.id}" title="Zraszanie prewencyjne wokół wozu (klawisz P)" aria-pressed="${unit.prewet ? 'true' : 'false'}">💦</button>`
         : '';
       const actionTitle = unit.status === 'idle' ? 'Odwołaj do bazy' : 'Przerwij zadanie';
       const actionSymbol = unit.status === 'idle' ? '✕' : '■';
@@ -307,7 +312,7 @@ export function createHud() {
           <span class="fleet-title-line"><span>${icon} ${unit.label}</span><span class="fleet-status">${statusText}</span></span>
           ${waterBar}
         </button>
-        <button type="button" class="fleet-action" data-unit-action="1" data-unit-id="${unit.id}" title="${actionTitle}" aria-label="${actionTitle}: ${unit.label}">${actionSymbol}</button>
+        <div class="fleet-actions">${prewetBtn}<button type="button" class="fleet-action" data-unit-action="1" data-unit-id="${unit.id}" title="${actionTitle}" aria-label="${actionTitle}: ${unit.label}">${actionSymbol}</button></div>
       </div>`;
     }).join('');
 
@@ -427,7 +432,8 @@ export function createHud() {
     if (!bar) return;
     if (selectedUnit) {
       const status = GROUND_STATUS[selectedUnit.status] ?? selectedUnit.status;
-      bar.textContent = `Zaznaczono: ${selectedUnit.label} (${status}) • Kliknij lub przeciągnij, aby przekierować • Tab = następna • Esc = odznacz`;
+      const prewetHint = selectedUnit.tool === 'truck' ? ' • P = zraszanie' : '';
+      bar.textContent = `Zaznaczono: ${selectedUnit.label} (${status}) • Przeciągnij = przekieruj • Alt/Ctrl+przeciągnij = kolejka${prewetHint} • Tab = następna • Esc = odznacz`;
       return;
     }
     bar.textContent = CONTEXT_HINTS[tool] ?? '';

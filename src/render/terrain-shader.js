@@ -87,6 +87,8 @@ export function createTerrainMaterial(sharedUniforms) {
           col = mix(col, scree, vObstacles.y);
           col = mix(col, marsh, vObstacles.z);
           col = mix(col, roadCol, smoothstep(0.2, 0.75, vRoad));
+          float wetSheen = smoothstep(0.32, 0.78, moist);
+          col = mix(col, col * vec3(0.55, 0.74, 0.92) + vec3(0.02, 0.09, 0.14), wetSheen * 0.58);
           col = mix(col, vec3(0.76, 0.14, 0.10), clamp(ret * 0.85, 0.0, 0.85));
           float ashNoise = hash21(floor(vWorldPos.xz * 1.8));
           vec3 charCol = mix(vec3(0.05, 0.045, 0.045), vec3(0.22, 0.21, 0.20), ashNoise * 0.45);

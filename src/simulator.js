@@ -146,19 +146,61 @@ export function startSimulator(canvas, minimapCanvas) {
         );
         if (temp >= 180 && d2 < bestEdgeD2) {
           bestEdgeD2 = d2;
-          bestEdge = { x: p.x, z: p.z, gx, gz };
+          bestEdge = { x: p.x, z: p.z, gx, gz, temp };
         } else if (temp >= 125 && d2 < bestWarmD2) {
           bestWarmD2 = d2;
-          bestWarm = { x: p.x, z: p.z, gx, gz };
+          bestWarm = { x: p.x, z: p.z, gx, gz, temp };
         }
         const ember = (textures.crownData[o + 2] * HOTSPOT_TEMPERATURE_SPAN) / 255;
         if (ember >= VISIBLE_EMBER_HEAT && d2 < bestEmberD2) {
           bestEmberD2 = d2;
-          bestEmber = { x: p.x, z: p.z, gx, gz };
+          bestEmber = { x: p.x, z: p.z, gx, gz, temp: T_AMB + ember };
         }
       }
     }
     return bestEdge ?? bestWarm ?? bestEmber;
+  }
+
+  function findDryTarget(wx, wz, range) {
+    if (!world) return null;
+    const min = worldToGrid(wx - range, wz - range);
+    const max = worldToGrid(wx + range, wz + range);
+    const r2 = range * range;
+    const activeBuildings = mission.buildings.filter(b => !b.destroyed);
+    let best = null;
+    let bestScore = Infinity;
+    for (let gz = min.gz; gz <= max.gz; gz++) {
+      for (let gx = min.gx; gx <= max.gx; gx++) {
+        const cell = gz * GRID_N + gx;
+        if (world.riverMask[cell] || world.roadMask[cell] || world.terrainMask[cell]) continue;
+        const p = gridToWorld(gx, gz);
+        const d2 = (p.x - wx) ** 2 + (p.z - wz) ** 2;
+        if (d2 > r2) continue;
+        const o = cell * 4;
+        if (textures.crownData[o + 3] <= 26) continue;
+        const ret = textures.stateData[o + 3];
+        const moist = textures.stateData[o + 2];
+        if (ret >= 90 || moist >= 92) continue;
+        const temp = T_AMB + Math.max(
+          (textures.stateData[o] * SURFACE_TEMPERATURE_SPAN) / 255,
+          (textures.crownData[o] * CROWN_TEMPERATURE_SPAN) / 255
+        );
+        if (temp >= 120) continue;
+        let buildingBonus = 0;
+        for (const b of activeBuildings) {
+          const bd = Math.hypot(p.x - b.x, p.z - b.z);
+          if (bd <= 24) {
+            buildingBonus = Math.max(buildingBonus, 45 - bd);
+          }
+        }
+        const score = moist * 1.1 + Math.sqrt(d2) * 0.45 - buildingBonus;
+        if (score < bestScore) {
+          bestScore = score;
+          best = { x: p.x, z: p.z, gx, gz, temp };
+        }
+      }
+    }
+    return best;
   }
 
   const groundFleet = createGroundFleet({
@@ -166,17 +208,28 @@ export function startSimulator(canvas, minimapCanvas) {
     queueAction: worker.queue,
     onWork: unit => {
       if (unit.tool === 'truck') {
-        layers.particles.spawnSmoke(unit.x, sampleHeight(unit.x, unit.z) + 1.5, unit.z, 3.2, true);
+        const { gx, gz } = worldToGrid(unit.x, unit.z);
+        const o = (gz * GRID_N + gx) * 4;
+        const heat = T_AMB + Math.max(
+          (textures.stateData[o] * SURFACE_TEMPERATURE_SPAN) / 255,
+          (textures.crownData[o] * CROWN_TEMPERATURE_SPAN) / 255
+        );
+        if (heat >= 140) {
+          layers.particles.spawnWaterSplash(unit.x, sampleHeight(unit.x, unit.z), unit.z, heat);
+        } else {
+          layers.particles.spawnSmoke(unit.x, sampleHeight(unit.x, unit.z) + 1.5, unit.z, 3.2, true);
+        }
         playWaterSpray(0.75);
       } else {
         playBulldozerScrape();
       }
     },
     findFireTarget,
+    findDryTarget,
     findWaterPoint,
     onCannonFire: (_unit, target) => {
-      layers.particles.spawnWaterSplash(target.x, sampleHeight(target.x, target.z), target.z);
-      playWaterSpray(1.0);
+      layers.particles.spawnWaterSplash(target.x, sampleHeight(target.x, target.z), target.z, target.temp ?? 0);
+      playWaterSpray(target.prewet ? 0.6 : 1.0);
     },
     onAlert: (unit, kind) => {
       const focus = { x: unit.x, z: unit.z };
@@ -265,7 +318,7 @@ export function startSimulator(canvas, minimapCanvas) {
     }
   });
 
-  function previewGroundOrder(tool, points) {
+  function previewGroundOrder(tool, points, { append = false } = {}) {
     if (!tool || !points || !world) {
       layers.unitOverlays.hideApproach();
       previewCache.key = '';
@@ -281,10 +334,13 @@ export function startSimulator(canvas, minimapCanvas) {
       workLength += Math.hypot(points[i].x - points[i - 1].x, points[i].z - points[i - 1].z);
     }
     const startCell = worldToGrid(points[0].x, points[0].z);
-    const key = `${tool}:${startCell.gx},${startCell.gz}:${selectedUnitId ?? ''}`;
+    const key = `${tool}:${startCell.gx},${startCell.gz}:${selectedUnitId ?? ''}:${append ? 1 : 0}`;
     const now = performance.now();
     if (key !== previewCache.key || now - previewCache.time > 120) {
-      const plan = groundFleet.prepare(tool, [points[0]], selectedUnitId ? { preferredUnitId: selectedUnitId } : undefined);
+      const opts = {};
+      if (selectedUnitId) opts.preferredUnitId = selectedUnitId;
+      if (append) opts.append = true;
+      const plan = groundFleet.prepare(tool, [points[0]], Object.keys(opts).length ? opts : undefined);
       previewCache = {
         key,
         time: now,
@@ -305,7 +361,16 @@ export function startSimulator(canvas, minimapCanvas) {
     const baseCost = GROUND_TOOLS[tool].baseCost;
     const cost = baseCost + 8 * Math.ceil(workLength / 5);
     const prefix = previewCache.label ? `${previewCache.label} • ` : '';
-    return { valid: true, hint: `${prefix}${Math.round(workLength)} m • ${cost} pkt` };
+    const queuePrefix = append ? '📋 Kolejka • ' : '';
+    return { valid: true, hint: `${queuePrefix}${prefix}${Math.round(workLength)} m • ${cost} pkt` };
+  }
+
+  function toggleUnitPrewet(unitId) {
+    const unit = groundFleet.units.get(unitId);
+    if (!unit || unit.tool !== 'truck') return;
+    const enabled = groundFleet.setUnitPrewet(unitId, !unit.prewet);
+    hud.showToast(`💦 ${unit.label}: zraszanie prewencyjne ${enabled ? 'WŁĄCZONE' : 'WYŁĄCZONE'}.`);
+    refreshUnits();
   }
 
   const { keysHeld, cancelGesture } = bindMapInput(canvas, {
@@ -325,6 +390,9 @@ export function startSimulator(canvas, minimapCanvas) {
     onCenterCamera: () => {
       viewport.centerCamera();
       drawMinimap();
+    },
+    onTogglePrewet: () => {
+      if (selectedUnitId) toggleUnitPrewet(selectedUnitId);
     },
     onCycleUnit: (dir = 1) => {
       const ids = [...groundFleet.units.keys()];
@@ -494,7 +562,7 @@ export function startSimulator(canvas, minimapCanvas) {
   }
 
   hud.bind({
-    selectTool, selectView, updateWeather, setDayCycle, togglePause, focusUnit, stopOrRecallUnit,
+    selectTool, selectView, updateWeather, setDayCycle, togglePause, focusUnit, stopOrRecallUnit, toggleUnitPrewet,
     cycleSpeed: () => (timeScale = timeScale === 4 ? 1 : timeScale * 2),
     toggleAudio: () => audio.toggle(),
     setVolume: volume => audio.setVolume(volume),
