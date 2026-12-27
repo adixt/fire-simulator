@@ -235,3 +235,50 @@ test('static daytime keeps bright daylight and unmodified baseline weather', () 
   assert.deepEqual(day.weather, { windSpeed: 26, windDir: 270, rh: 30, burnPeriod: 0 });
   assert.deepEqual(base, { rh: 30, windSpeed: 26, windDir: 270 });
 });
+
+test('storm exposes predictive wind-shift and lightning forecast before events trigger', t => {
+  t.mock.method(Math, 'random', () => 0.5);
+  const shifts = [];
+  const storm = createStorm({
+    onLightning: () => {},
+    onWindChange: dir => shifts.push(dir)
+  });
+  storm.reset();
+  assert.equal(storm.getForecast().nextWindDir, null);
+  storm.tick(6, 350);
+  const forecast = storm.getForecast();
+  assert.equal(forecast.nextWindDir, 47);
+  assert.equal(forecast.windShiftIn, 20);
+  assert.equal(forecast.lightningIn, 10);
+  assert.deepEqual(shifts, []);
+  storm.tick(20, 350);
+  assert.deepEqual(shifts, [47]);
+  assert.equal(storm.getForecast().nextWindDir, null);
+});
+
+test('ignite tool uses paid controlled backburn in campaigns while remaining free in sandbox', () => {
+  const mission = createMission();
+  mission.start('village');
+  const actions = [];
+  const campaignTools = createTools({
+    spend: mission.spend,
+    queue: req => actions.push(req),
+    isCampaign: () => true,
+    showToast: () => {}
+  });
+  campaignTools.use('ignite', start, false);
+  campaignTools.use('ignite', end, true);
+  assert.equal(mission.budget, 1200 - 15 - 8);
+  assert.ok(actions.every(a => a.action === 'backburn' && a.radius === 3));
+
+  actions.length = 0;
+  const sandboxTools = createTools({
+    spend: () => { throw new Error('sandbox ignite must be free'); },
+    queue: req => actions.push(req),
+    isCampaign: () => false,
+    showToast: () => {}
+  });
+  sandboxTools.use('ignite', start, false);
+  assert.equal(actions[0].action, 'ignite');
+  assert.equal(actions[0].radius, 5);
+});

@@ -10,6 +10,7 @@ import { createGroundVehicles } from './ground-vehicles.js';
 import { createHelicopters } from './helicopter.js';
 import { createLightningEffect } from './lightning.js';
 import { createParticles } from './particles.js';
+import { createRain } from './rain.js';
 import { createTerrain } from './terrain.js';
 import { createUnitOverlays } from './unit-overlays.js';
 import { createWindArrows } from './wind-arrows.js';
@@ -29,6 +30,7 @@ export function createSceneLayers({
   const buildings = createBuildings(scene);
   const flames = createFlames(scene, uniforms);
   const particles = createParticles(scene, queueAction);
+  const rain = createRain(scene);
   const windArrows = createWindArrows(scene);
   const aircraft = createAircraft(scene, {
     queueAction,
@@ -70,6 +72,7 @@ export function createSceneLayers({
     bridges.clear();
     lightning.clear();
     particles.clear();
+    rain.clear();
     flames.mesh.count = 0;
   }
 
@@ -97,11 +100,12 @@ export function createSceneLayers({
   function setViewMode(mode) {
     windArrows.setVisible(mode === 'wind');
     particles.setSmokeVisible(mode !== 'flir');
+    rain.setVisible(mode !== 'flir');
   }
 
   return {
     terrain, bridges, dropPreview, groundPreview, groundVehicles, unitOverlays, lightning,
-    forest, buildings, flames, particles, windArrows, aircraft, helicopters,
+    forest, buildings, flames, particles, rain, windArrows, aircraft, helicopters,
     clear, rebuild, updateAmbient, updateSimulation, setViewMode,
     setQuality: level => forest.setQuality(level)
   };

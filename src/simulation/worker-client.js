@@ -57,6 +57,7 @@ export function createWorkerClient({ onSnapshot, onInspect, onError }) {
       windDir: environment.windDir,
       rh: environment.rh,
       burnPeriod: environment.burnPeriod,
+      rain: environment.rain ?? 0,
       slopeX: world.slopeX,
       slopeZ: world.slopeZ,
       riverMask: world.riverMask,

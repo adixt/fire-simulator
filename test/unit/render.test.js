@@ -11,6 +11,7 @@ import { createGroundVehicles } from '../../src/render/ground-vehicles.js';
 import { createHelicopters } from '../../src/render/helicopter.js';
 import { createLightningEffect } from '../../src/render/lightning.js';
 import { createQualityController } from '../../src/render/quality.js';
+import { createRain } from '../../src/render/rain.js';
 import { gridToWorld, worldToGrid } from '../../src/world/coordinates.js';
 
 const noop = () => {};
@@ -161,4 +162,31 @@ test('ground vehicles expose pickable 3D meshes tagged with unitId and clean up 
   assert.deepEqual(vehicles.getPickables().map(mesh => mesh.userData.unitId), ['firebreak-1']);
   vehicles.clear();
   assert.deepEqual(vehicles.getPickables(), []);
+});
+
+test('rain effect hides when dry, animates drops under wind when raining and respects FLIR visibility', () => {
+  const scene = new Scene();
+  const rain = createRain(scene);
+  assert.equal(rain.mesh.visible, false);
+  rain.update(0.1, 0, 20, 90);
+  assert.equal(rain.mesh.visible, false);
+
+  rain.update(0.1, 0.8, 36, 90, { x: 10, z: -10 });
+  assert.equal(rain.mesh.visible, true);
+  assert.ok(rain.mesh.geometry.drawRange.count > 0);
+  const pos = rain.mesh.geometry.attributes.position.array;
+  const y0 = pos[1];
+  const x0 = pos[0];
+  rain.update(0.1, 0.8, 36, 90, { x: 10, z: -10 });
+  assert.notEqual(pos[1], y0);
+  assert.notEqual(pos[0], x0);
+
+  rain.setVisible(false);
+  rain.update(0.1, 0.8, 36, 90);
+  assert.equal(rain.mesh.visible, false);
+  rain.setVisible(true);
+  rain.update(0.1, 0.8, 36, 90);
+  assert.equal(rain.mesh.visible, true);
+  rain.clear();
+  assert.equal(rain.mesh.visible, false);
 });

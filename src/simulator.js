@@ -30,6 +30,19 @@ import { ROAD } from './world/terrain-types.js';
 
 const VIEW_MODES = { normal: 0, flir: 1, wind: 2, tiles: 3 };
 const DEFAULT_FLEET = { firebreak: 1, truck: 1, water: 1, retardant: Infinity, heli: 0 };
+const SANDBOX_PRESETS = {
+  valley: { title: 'Laboratorium — Dolina', canyon: false, storm: false, windSpeed: 18, windDir: 90, rh: 28, rain: 0, bridges: [-56, 56] },
+  canyon: { title: 'Laboratorium — Kanion', canyon: true, storm: false, windSpeed: 26, windDir: 75, rh: 18, rain: 0, bridges: [] },
+  drought: { title: 'Laboratorium — Susza', canyon: false, storm: false, windSpeed: 34, windDir: 90, rh: 12, rain: 0, bridges: [-56, 56] },
+  storm: { title: 'Laboratorium — Burza', canyon: false, storm: true, windSpeed: 28, windDir: 120, rh: 20, rain: 20, bridges: [-56, 56] }
+};
+const SANDBOX_TEST_BUILDINGS = [
+  { type: 'cabin', x: 64, z: -22 },
+  { type: 'cabin', x: 74, z: -6 },
+  { type: 'cabin', x: 68, z: 12 },
+  { type: 'tower', x: 82, z: 22 },
+  { type: 'tank', x: 76, z: 32 }
+];
 
 function collectRiverBanks(world) {
   const banks = [];
@@ -218,6 +231,7 @@ export function startSimulator(canvas, minimapCanvas) {
     dispatchHelicopter: layers.helicopters.dispatch,
     canDispatchHelicopter: layers.helicopters.canDispatch,
     getSelectedUnitId: () => selectedUnitId,
+    isCampaign: () => mission.scenario.duration > 0,
     onGroundDispatched: () => {
       layers.groundVehicles.update(groundFleet.units);
       refreshUnits();
@@ -371,11 +385,17 @@ export function startSimulator(canvas, minimapCanvas) {
       ? sampleDayCycle(dayCycleElapsed, baseWeather, mission.scenario.startHour)
       : sampleStaticDay(baseWeather);
   }
+  function currentEnv() {
+    return { ...day.weather, rain: (baseWeather?.rain ?? 0) / 100 };
+  }
+  function syncForecast() {
+    hud.showForecast(mission.scenario, baseWeather, mission.scenario.storm ? storm.getForecast() : null);
+  }
   function setDayCycle(enabled) {
     dayCycleEnabled = Boolean(enabled);
     day = currentDay();
     hud.showDayCycle(day);
-    worker.setEnvironment(day.weather);
+    worker.setEnvironment(currentEnv());
     viewport.setDaylight(day, mission.stats.totalPowerMW);
   }
   function updateWeather() {
@@ -383,7 +403,8 @@ export function startSimulator(canvas, minimapCanvas) {
     hud.showWeather(baseWeather);
     day = currentDay();
     hud.showDayCycle(day);
-    worker.setEnvironment(day.weather);
+    syncForecast();
+    worker.setEnvironment(currentEnv());
   }
   function focusUnit(unitId) {
     const unit = groundFleet.units.get(unitId);
@@ -457,9 +478,10 @@ export function startSimulator(canvas, minimapCanvas) {
     baseWeather = hud.readWeather();
     day = currentDay();
     hud.showDayCycle(day);
+    syncForecast();
     hud.showTelemetry(mission, quality);
     refreshUnits();
-    worker.start(scenario, world, day.weather);
+    worker.start(scenario, world, currentEnv());
     viewport.setDaylight(day, mission.stats.totalPowerMW);
     viewport.centerCamera();
     hud.showToast(`Scenariusz uruchomiony: ${scenario.title}`);
@@ -505,6 +527,43 @@ export function startSimulator(canvas, minimapCanvas) {
       hud.showToast('⚡ Uderzenie pioruna w lesie!', { focus: gridToWorld(action.gx, action.gz) });
       playTone(140, 38, 0.9, 'sawtooth', 0.2);
     },
+    applyPreset(name) {
+      const preset = SANDBOX_PRESETS[name];
+      if (!preset) return;
+      chooseScenario({
+        ...MISSIONS.sandbox,
+        ...preset,
+        seed: currentScenarioConfig.seed,
+        buildings: currentScenarioConfig.buildings ?? []
+      });
+    },
+    randomizeSeed() {
+      const seed = 1000 + Math.floor(Math.random() * 999000);
+      chooseScenario({ ...currentScenarioConfig, seed });
+    },
+    extinguishAll() {
+      worker.queue({ action: 'extinguishAll' });
+      hud.showToast('💧 Ugaszono cały pożar i żar w pniach.');
+    },
+    clearUnits() {
+      groundFleet.clear();
+      layers.aircraft.clear();
+      layers.helicopters.clear();
+      layers.unitOverlays.clear();
+      layers.groundVehicles.update(groundFleet.units);
+      selectedUnitId = null;
+      refreshUnits();
+      drawMinimap();
+      hud.showToast('🧹 Wyczyszczono wszystkie jednostki.');
+    },
+    toggleSandboxBuildings() {
+      if (mission.scenario.duration > 0) return;
+      const hasBuildings = (currentScenarioConfig.buildings?.length ?? 0) > 0;
+      chooseScenario({
+        ...currentScenarioConfig,
+        buildings: hasBuildings ? [] : SANDBOX_TEST_BUILDINGS
+      });
+    },
     selectQuality: quality.select
   });
 
@@ -525,15 +584,17 @@ export function startSimulator(canvas, minimapCanvas) {
 
     if (!paused) {
       const simDt = rawDt * timeScale;
+      const rainAmt = (baseWeather?.rain ?? 0) / 100;
       mission.advance(simDt, rawDt);
       if (mission.scenario.storm && !mission.finished) storm.tick(simDt, baseWeather.windDir);
       if (dayCycleEnabled) dayCycleElapsed += simDt;
       day = currentDay();
-      worker.step(Math.min(0.14, simDt * 1.35), mission.buildingCells, day.weather);
+      worker.step(Math.min(0.14, simDt * 1.35), mission.buildingCells, currentEnv());
       uniforms.uTime.value += rawDt;
       groundFleet.update(simDt);
       layers.updateSimulation(simDt, textures.windData, groundFleet.units);
-      audio.update(mission.stats.totalPowerMW, day.weather.windSpeed, rawDt);
+      layers.rain.update(simDt, rainAmt, day.weather.windSpeed, day.weather.windDir, viewport.getCameraMarker());
+      audio.update(mission.stats.totalPowerMW, day.weather.windSpeed, rawDt, rainAmt);
       viewport.setDaylight(day, mission.stats.totalPowerMW);
       const result = mission.evaluate();
       if (result) {
@@ -553,6 +614,7 @@ export function startSimulator(canvas, minimapCanvas) {
 
     if (quality.tick(Math.min(5, frameDt))) {
       hud.showDayCycle(day);
+      syncForecast();
       hud.showTelemetry(mission, quality);
       refreshUnits();
     }

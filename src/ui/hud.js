@@ -44,6 +44,7 @@ export function createHud() {
   const windSpeed = byId('sl-wind-speed');
   const windDir = byId('sl-wind-dir');
   const humidity = byId('sl-rh');
+  const rainInput = byId('sl-rain');
   const menu = byId('menu-modal');
   const summary = byId('summary-modal');
   const dropReport = byId('drop-report');
@@ -95,13 +96,19 @@ export function createHud() {
   }
 
   function readWeather() {
-    return { windSpeed: Number(windSpeed.value), windDir: Number(windDir.value), rh: Number(humidity.value) };
+    return {
+      windSpeed: Number(windSpeed.value),
+      windDir: Number(windDir.value),
+      rh: Number(humidity.value),
+      rain: Number(rainInput?.value ?? 0)
+    };
   }
 
   function showWeather(weather) {
     setText('val-wind-speed', `${weather.windSpeed} km/h`);
     setText('val-wind-dir', `${weather.windDir}°`);
     setText('val-rh', `${weather.rh}%`);
+    if (byId('val-rain')) setText('val-rain', `${Math.round(weather.rain ?? 0)}%`);
   }
 
   function showDayCycle({ time, phase, weather }) {
@@ -119,19 +126,50 @@ export function createHud() {
 
   function showWindShift(direction) {
     windDir.value = direction;
-    setText('forecast-event', 'Zmiana wiatru!');
+    const tag = byId('forecast-event');
+    tag.textContent = 'Zmiana wiatru!';
+    tag.className = 'tag-warn';
     setText('forecast-text', `Wiatr skręcił na ${direction}° — sprawdź flanki!`);
+  }
+
+  function showForecast(scenario, weather, forecast = null) {
+    const tag = byId('forecast-event');
+    const rain = Math.round(weather?.rain ?? 0);
+    if (scenario?.storm && forecast) {
+      if (forecast.nextWindDir !== null && forecast.windShiftIn <= 20) {
+        tag.textContent = 'Nadchodzi zwrot';
+        tag.className = 'tag-warn';
+        setText('forecast-text', `Zwrot wiatru → ${forecast.nextWindDir}° za ${Math.ceil(forecast.windShiftIn)} s • piorun za ${Math.ceil(forecast.lightningIn)} s`);
+      } else {
+        tag.textContent = 'Sucha burza';
+        tag.className = 'tag-warn';
+        setText('forecast-text', `Piorun za ${Math.ceil(forecast.lightningIn)} s • zmiana wiatru za ${Math.ceil(forecast.windShiftIn)} s`);
+      }
+      return;
+    }
+    if (rain > 0) {
+      tag.textContent = rain >= 50 ? 'Silne opady' : 'Mżawka';
+      tag.className = 'tag-calm';
+      setText('forecast-text', `Opady ${rain}% zwilżają ściółkę i ograniczają żagwie.`);
+      return;
+    }
+    tag.textContent = 'Stabilnie';
+    tag.className = 'tag-calm';
+    setText('forecast-text', 'Brak gwałtownych zmian wiatru.');
   }
 
   function showMission(scenario) {
     windSpeed.value = scenario.windSpeed;
     windDir.value = scenario.windDir;
     humidity.value = scenario.rh;
+    if (rainInput) rainInput.value = scenario.rain ?? 0;
     showWeather(readWeather());
     setText('mission-badge', scenario.badge);
     setText('mission-title', scenario.title);
     setText('mission-desc', scenario.desc);
-    setText('forecast-event', 'Stabilnie');
+    const tag = byId('forecast-event');
+    tag.textContent = 'Stabilnie';
+    tag.className = 'tag-calm';
     setText('forecast-text', 'Brak gwałtownych zmian wiatru.');
     setText('insp-tile', 'Kafel —');
     for (const field of ['tg', 'tu', 'tc', 'embers', 'm', 'f', 'w', 'terrain']) setText(`insp-${field}`, '—');
@@ -142,7 +180,8 @@ export function createHud() {
     fleetList.classList.add('hidden');
     byId('mission-progress-wrap').classList.toggle('hidden', scenario.duration === 0);
     const isCampaign = scenario.duration > 0;
-    for (const input of [windSpeed, windDir, humidity]) {
+    for (const input of [windSpeed, windDir, humidity, rainInput]) {
+      if (!input) continue;
       input.disabled = isCampaign;
       const row = input.closest('.control-row');
       if (row) {
@@ -150,6 +189,14 @@ export function createHud() {
         if (isCampaign) row.title = 'Pogoda zablokowana w kampanii';
         else row.removeAttribute('title');
       }
+    }
+    byId('sandbox-tools')?.classList.toggle('hidden', isCampaign);
+    const igniteBtn = document.querySelector('.tool-btn[data-tool="ignite"]');
+    if (igniteBtn) {
+      const nameEl = igniteBtn.querySelector('.tool-name');
+      const costEl = igniteBtn.querySelector('.tool-cost');
+      if (nameEl) nameEl.textContent = isCampaign ? '🔥 Przeciwogień' : '🔥 Ogień / Zaporowy';
+      if (costEl) costEl.textContent = isCampaign ? '15 pkt' : 'Darmowe';
     }
     const hasForestGoal = Boolean(scenario.minForestPct);
     byId('mission-forest-wrap').classList.toggle('hidden', !hasForestGoal);
@@ -388,7 +435,7 @@ export function createHud() {
 
   return {
     bind: handlers => bindHudEvents({
-      weatherInputs: [windSpeed, windDir, humidity],
+      weatherInputs: [windSpeed, windDir, humidity, rainInput].filter(Boolean),
       menu,
       continueBtn,
       handlers,
@@ -397,7 +444,7 @@ export function createHud() {
       stopAar: () => aarView.stop()
     }),
     showToast, consumeToastFocus, showCursorHint, readWeather, showWeather, showDayCycle, showDropReport,
-    showMission, showSummary, hideSummary, showTelemetry, showInspection, showWindShift, showUnits,
+    showMission, showSummary, hideSummary, showTelemetry, showInspection, showWindShift, showForecast, showUnits,
     updateToolStates, showContextBar,
     setPaused(paused) {
       setText('btn-pause', paused ? '▶' : '⏸');

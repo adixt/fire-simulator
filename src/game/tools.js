@@ -1,7 +1,7 @@
 import { createDropRoute } from './air-drop.js';
 import { worldToGrid } from '../world/coordinates.js';
 
-const TOOL_COSTS = { water: 120, retardant: 220, heli: 75 };
+const TOOL_COSTS = { water: 120, retardant: 220, heli: 75, backburn: 15, backburnDrag: 8 };
 
 export function createTools({
   spend, queue, inspect, spawnAircraft, canDispatchAircraft, groundFleet, showToast,
@@ -10,6 +10,7 @@ export function createTools({
   canDispatchHelicopter = () => false,
   getSelectedUnitId = () => null,
   onGroundDispatched = null,
+  isCampaign = () => false,
   sfx = {}
 }) {
   function charge(cost) {
@@ -57,6 +58,12 @@ export function createTools({
       inspect(gx, gz);
     },
     ignite(_point, isDrag, cell) {
+      if (isCampaign()) {
+        if (!charge(isDrag ? TOOL_COSTS.backburnDrag : TOOL_COSTS.backburn)) return;
+        queue({ action: 'backburn', ...cell, radius: 3, strength: 1 });
+        if (!isDrag) showToast('🔥 Wypalanie przeciwognia (pas przyziemny).');
+        return;
+      }
       queue({ action: 'ignite', ...cell, radius: 5, strength: 1 });
       if (!isDrag) showToast('🔥 Wzniecono ogień / ogień zaporowy.');
     },

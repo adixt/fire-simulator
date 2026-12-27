@@ -72,11 +72,12 @@ export class AudioEngine {
     this.masterGain.gain.setTargetAtTime(this.enabled ? this.volume : 0, this.ctx.currentTime, 0.045);
   }
 
-  update(powerMW, windSpeed, dt) {
+  update(powerMW, windSpeed, dt, rain = 0) {
     if (!this.enabled || !this.ctx) return;
     const now = this.ctx.currentTime;
     const fLvl = Math.min(0.45, Math.sqrt(powerMW / 60) * 0.25);
-    const wLvl = Math.min(0.18, (windSpeed / 60) * 0.16);
+    const rainAmt = Math.max(0, Math.min(1, rain ?? 0));
+    const wLvl = Math.min(0.24, (windSpeed / 60) * 0.16 + rainAmt * 0.11);
     this.fireGain.gain.setTargetAtTime(fLvl, now, 0.15);
     this.windGain.gain.setTargetAtTime(wLvl, now, 0.2);
 

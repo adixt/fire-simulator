@@ -187,3 +187,24 @@ select {
 .control-row.locked input[type="range"] {
   cursor: not-allowed;
 }
+
+.preset-grid,
+.sandbox-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.btn-preset,
+.btn-mini {
+  padding: 6px 6px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.btn-preset:hover,
+.btn-mini:hover {
+  border-color: rgba(56, 217, 245, 0.5);
+  color: #dff8ff;
+}

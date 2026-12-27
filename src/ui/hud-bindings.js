@@ -73,4 +73,11 @@ export function bindHudEvents({ weatherInputs, menu, continueBtn, handlers, setT
   };
   bindPanelToggle('btn-toggle-left', 'left-panel', '◀', '▶');
   bindPanelToggle('btn-toggle-right', 'right-panel', '▶', '◀');
+  for (const btn of document.querySelectorAll('.btn-preset')) {
+    btn.addEventListener('click', () => handlers.applyPreset?.(btn.dataset.preset));
+  }
+  byId('btn-random-seed')?.addEventListener('click', () => handlers.randomizeSeed?.());
+  byId('btn-extinguish-all')?.addEventListener('click', () => handlers.extinguishAll?.());
+  byId('btn-clear-units')?.addEventListener('click', () => handlers.clearUnits?.());
+  byId('btn-toggle-buildings')?.addEventListener('click', () => handlers.toggleSandboxBuildings?.());
 }

@@ -152,6 +152,16 @@ export function stepCell(state, i, gx, gz, fi, dt, burnMultiplier, events, scrat
   const resinBoost = sp === 0 ? 1.25 : (sp === 2 ? 1.42 : 0.84);
   const layerOut = scratch.layer;
 
+  const rain = clamp(state.rain ?? 0, 0, 1);
+  if (rain > 0) {
+    Mg[i] = Math.min(1.0, Mg[i] + rain * 0.08 * dt);
+    Mu[i] = Math.min(1.0, Mu[i] + rain * 0.055 * dt);
+    Mc[i] = Math.min(1.0, Mc[i] + rain * 0.055 * dt);
+    tg = Math.max(T_AMB, tg - rain * 55 * dt);
+    tu = Math.max(T_AMB, tu - rain * 45 * dt);
+    tc = Math.max(T_AMB, tc - rain * 48 * dt);
+  }
+
   let o2 = clamp(o2Map[i] + (1.0 - o2Map[i]) * (0.45 + windMag * 0.12) * dt, 0.18, 1.0);
 
   stepFuelLayer(tg, Fg, Mg, charMap, i, heatInG, dt, o2, retBlock, resinBoost, burnMultiplier, windMag, GROUND_LAYER, layerOut);
@@ -180,7 +190,7 @@ export function stepCell(state, i, gx, gz, fi, dt, burnMultiplier, events, scrat
   o2 = layerOut.o2;
 
   if (crownBurn > 0 && tc > 520 && wwz > 5.0 && events.spottingEvents.length < 14
-    && rand() < 0.0038 * dt * (1 + windMag * 0.15)) {
+    && rand() < 0.0038 * dt * (1 + windMag * 0.15) * (1 - rain * 0.92)) {
     events.spottingEvents.push({
       gx, gz,
       vx: wvx * (0.95 + rand() * 0.55) + (rand() - 0.5) * 3.0,
@@ -195,6 +205,7 @@ export function stepCell(state, i, gx, gz, fi, dt, burnMultiplier, events, scrat
   let emberHot = false;
   if (trunkBurn > 0 || emberHeat[i] > 0) {
     let heat = advanceHotspot(emberHeat[i], trunkBurn, Mg[i], dt);
+    if (rain > 0 && heat > 0) heat = Math.max(0, heat - rain * 22 * dt);
     if (canRekindle(heat, Math.max(tg, tu, tc), Mg[i], retardant[i], windSpeed, windMag)) {
       const released = heat * 0.72;
       heat -= released;

@@ -154,6 +154,10 @@
         <label for="sl-rh">Bazowa wilgotność (RH) <span id="val-rh">28%</span></label>
         <input id="sl-rh" type="range" min="8" max="85" step="1" value="28" />
       </div>
+      <div class="control-row">
+        <label for="sl-rain">Opady (Deszcz) <span id="val-rain">0%</span></label>
+        <input id="sl-rain" type="range" min="0" max="100" step="5" value="0" />
+      </div>
       <div class="control-row toggle-row">
         <label class="toggle-label" for="chk-day-cycle" title="Włącz cykl dobowy (dzień/noc i dobowe zmiany pogody). Wyłączone = stałe oświetlenie dzienne.">
           <input id="chk-day-cycle" type="checkbox" />
@@ -173,6 +177,22 @@
       <button id="btn-lightning" class="btn-action">⚡ Wywołaj piorun</button>
       <button id="btn-import-dem" class="btn-action">🗺️ Importuj mapę PNG (DEM)</button>
       <input id="input-dem" type="file" accept="image/png,image/*" class="hidden" />
+      <div id="sandbox-tools" class="sandbox-tools">
+        <div class="divider"></div>
+        <div class="section-title">LABORATORIUM — PRESETY I AKCJE</div>
+        <div class="preset-grid">
+          <button type="button" class="btn-preset" data-preset="valley">🌲 Dolina</button>
+          <button type="button" class="btn-preset" data-preset="canyon">🏔️ Kanion</button>
+          <button type="button" class="btn-preset" data-preset="drought">☀️ Susza</button>
+          <button type="button" class="btn-preset" data-preset="storm">⛈️ Burza</button>
+        </div>
+        <div class="sandbox-actions">
+          <button id="btn-random-seed" type="button" class="btn-mini">🎲 Losuj teren</button>
+          <button id="btn-extinguish-all" type="button" class="btn-mini">💧 Ugaś pożar</button>
+          <button id="btn-clear-units" type="button" class="btn-mini">🧹 Wyczyść flotę</button>
+          <button id="btn-toggle-buildings" type="button" class="btn-mini">🏗️ Zabudowa</button>
+        </div>
+      </div>
       <div class="divider"></div>
       <div class="section-title">DŹWIĘK</div>
       <div class="control-row">

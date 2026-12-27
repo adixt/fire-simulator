@@ -189,3 +189,39 @@ test('burned trunks retain hidden heat, rekindle on wind return and can be moppe
   assert.equal(stepFire(mopped, 0.125).rekindled, 0);
   assert.equal(mopped.emberHeat[INDEX], 0);
 });
+
+test('rain wets fuel, cools fire, dampens embers, backburn burns surface only, and extinguishAll resets heat', () => {
+  const dry = flatState();
+  const rainy = flatState();
+  updateEnvironment(rainy, { rain: 0.9 });
+  for (let i = 0; i < 16; i++) {
+    stepFuelWeather(dry, 0.125);
+    stepFuelWeather(rainy, 0.125);
+  }
+  assert.ok(rainy.Mg[INDEX] > dry.Mg[INDEX]);
+  assert.ok(rainy.Mc[INDEX] > dry.Mc[INDEX]);
+
+  const dryFire = flatState();
+  const rainyFire = flatState();
+  updateEnvironment(rainyFire, { rain: 1.0 });
+  for (const state of [dryFire, rainyFire]) {
+    state.Tg[INDEX] = 720;
+    state.Tu[INDEX] = 480;
+    state.Tc[INDEX] = 420;
+    state.emberHeat[INDEX] = 200;
+    wakeCellHalo(state, CENTRE.gx, CENTRE.gz, 0);
+  }
+  stepFire(dryFire, 0.2);
+  stepFire(rainyFire, 0.2);
+  assert.ok(rainyFire.Tg[INDEX] < dryFire.Tg[INDEX]);
+  assert.ok(rainyFire.emberHeat[INDEX] < dryFire.emberHeat[INDEX]);
+
+  const backburnState = flatState();
+  applyAction(backburnState, { action: 'backburn', gx: CENTRE.gx, gz: CENTRE.gz, radius: 3 });
+  assert.ok(backburnState.Tg[INDEX] > 400);
+  assert.equal(backburnState.Tc[INDEX], T_AMB);
+  applyAction(backburnState, { action: 'extinguishAll' });
+  assert.equal(backburnState.Tg[INDEX], T_AMB);
+  assert.equal(backburnState.emberHeat[INDEX], 0);
+  assert.ok(backburnState.tileActive.every(value => value === 0));
+});
