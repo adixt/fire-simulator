@@ -4,6 +4,8 @@ import { HALF_WORLD } from '../../src/config.js';
 import { createDropRoute, isAirDropTool } from '../../src/game/air-drop.js';
 import { DAY_LENGTH_SECONDS, sampleDayCycle, sampleStaticDay } from '../../src/game/day-cycle.js';
 import { createMission } from '../../src/game/mission.js';
+import { formatRecordBadge, loadProgress, recordMissionResult } from '../../src/game/progress.js';
+import { createRandomMission } from '../../src/game/scenarios.js';
 import { createStorm } from '../../src/game/storm.js';
 import { createTools } from '../../src/game/tools.js';
 import { worldToGrid } from '../../src/world/coordinates.js';
@@ -304,4 +306,51 @@ test('early containment win ignores harmless cooling ash but waits while rekindl
   const result = mission.evaluate();
   assert.equal(result.won, true);
   assert.match(result.reason, /całkowicie ugaszony/);
+});
+
+test('mission progress persists best grade and tie-breaks by burned area in storage', () => {
+  const store = new Map();
+  const mockStorage = {
+    getItem: key => store.get(key) ?? null,
+    setItem: (key, value) => store.set(key, value)
+  };
+  assert.deepEqual(loadProgress(mockStorage), {});
+  assert.equal(recordMissionResult('sandbox', { won: true, grade: 'S', burned: 1 }, 30, mockStorage).improved, false);
+  assert.equal(recordMissionResult('village', { won: false, grade: 'F', burned: 40 }, 90, mockStorage).improved, false);
+
+  const first = recordMissionResult('village', { won: true, grade: 'B', burned: 32.4, survived: 5, total: 6 }, 180, mockStorage);
+  assert.equal(first.improved, true);
+  assert.equal(formatRecordBadge(first.record), '🏆 B • 32.4%');
+
+  const worse = recordMissionResult('village', { won: true, grade: 'C', burned: 45, survived: 4, total: 6 }, 180, mockStorage);
+  assert.equal(worse.improved, false);
+  assert.equal(worse.record.grade, 'B');
+
+  const betterGrade = recordMissionResult('village', { won: true, grade: 'A', burned: 25.2, survived: 6, total: 6 }, 180, mockStorage);
+  assert.equal(betterGrade.improved, true);
+
+  const tieBreak = recordMissionResult('village', { won: true, grade: 'A', burned: 21.0, survived: 6, total: 6 }, 180, mockStorage);
+  assert.equal(tieBreak.improved, true);
+  assert.equal(loadProgress(mockStorage).village.burned, 21.0);
+});
+
+test('storm supports wind-shift-only mode without lightning and createRandomMission builds repeatable challenges', t => {
+  t.mock.method(Math, 'random', () => 0.5);
+  const strikes = [];
+  const shifts = [];
+  const windOnly = createStorm({
+    onLightning: action => strikes.push(action),
+    onWindChange: dir => shifts.push(dir)
+  });
+  windOnly.reset();
+  windOnly.tick(30, 100, { lightning: false, windShifts: true });
+  assert.deepEqual(strikes, []);
+  assert.equal(shifts.length, 1);
+
+  const a = createRandomMission(777);
+  const b = createRandomMission(777);
+  assert.deepEqual(a, b);
+  assert.equal(a.id, 'random');
+  assert.equal(a.duration, 180);
+  assert.ok(a.initialFires.length >= 1 && a.initialFires.length <= 2);
 });

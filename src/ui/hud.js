@@ -1,4 +1,5 @@
 import { TILES_N } from '../config.js';
+import { formatRecordBadge } from '../game/progress.js';
 import { VISIBLE_EMBER_HEAT } from '../simulation/hotspots.js';
 import { T_AMB } from '../simulation/temperature.js';
 import { TERRAIN_LABELS } from '../world/terrain-types.js';
@@ -147,6 +148,18 @@ export function createHud() {
       }
       return;
     }
+    if (scenario?.windShifts && forecast) {
+      if (forecast.nextWindDir !== null && forecast.windShiftIn <= 20) {
+        tag.textContent = 'Nadchodzi zwrot';
+        tag.className = 'tag-warn';
+        setText('forecast-text', `Zwrot wiatru → ${forecast.nextWindDir}° za ${Math.ceil(forecast.windShiftIn)} s`);
+      } else {
+        tag.textContent = 'Zmienny wiatr';
+        tag.className = 'tag-warn';
+        setText('forecast-text', `Wiatr zmienny — zmiana kierunku za ${Math.ceil(forecast.windShiftIn)} s`);
+      }
+      return;
+    }
     if (rain > 0) {
       tag.textContent = rain >= 50 ? 'Silne opady' : 'Mżawka';
       tag.className = 'tag-calm';
@@ -156,6 +169,27 @@ export function createHud() {
     tag.textContent = 'Stabilnie';
     tag.className = 'tag-calm';
     setText('forecast-text', 'Brak gwałtownych zmian wiatru.');
+  }
+
+  function showMissionProgress(progressMap = {}) {
+    for (const el of document.querySelectorAll('[data-record-for]')) {
+      const id = el.dataset.recordFor;
+      const record = progressMap?.[id];
+      el.classList.remove('grade-s', 'grade-a', 'grade-b', 'grade-c');
+      if (!record?.grade) {
+        el.textContent = '';
+        el.classList.add('hidden');
+        continue;
+      }
+      el.textContent = formatRecordBadge(record);
+      el.classList.add(`grade-${record.grade.toLowerCase()}`);
+      el.classList.remove('hidden');
+    }
+  }
+
+  function setDayCycleChecked(checked) {
+    const toggle = byId('chk-day-cycle');
+    if (toggle) toggle.checked = Boolean(checked);
   }
 
   function showMission(scenario) {
@@ -217,11 +251,11 @@ export function createHud() {
   function showSummary(
     { won, reason, grade, survived, total, burned, burnedHa, peakPower, averageWorkerMs },
     aarSummary,
-    { canContinue = false } = {}
+    { canContinue = false, isNewRecord = false } = {}
   ) {
     setText('sum-grade', grade);
     setText('sum-title', won === null ? 'Raport z przebiegu akcji' : won ? 'Akcja zakończona sukcesem!' : 'Obrona przełamana');
-    setText('sum-desc', reason);
+    setText('sum-desc', isNewRecord ? `${reason} 🏆 Nowy rekord!` : reason);
     setText('sum-burned', `${burned.toFixed(1)}% (${burnedHa.toFixed(1)} ha)`);
     setText('sum-buildings', total ? `${survived} / ${total}` : '—');
     setText('sum-peak', `${Math.max(peakPower, aarSummary?.peakPowerMW ?? 0).toFixed(1)} MW`);
@@ -450,7 +484,7 @@ export function createHud() {
       stopAar: () => aarView.stop()
     }),
     showToast, consumeToastFocus, showCursorHint, readWeather, showWeather, showDayCycle, showDropReport,
-    showMission, showSummary, hideSummary, showTelemetry, showInspection, showWindShift, showForecast, showUnits,
+    showMission, showMissionProgress, setDayCycleChecked, showSummary, hideSummary, showTelemetry, showInspection, showWindShift, showForecast, showUnits,
     updateToolStates, showContextBar,
     setPaused(paused) {
       setText('btn-pause', paused ? '▶' : '⏸');

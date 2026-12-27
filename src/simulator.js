@@ -5,7 +5,8 @@ import { sampleDayCycle, sampleStaticDay } from './game/day-cycle.js';
 import { createGroundFleet, findNearestWaterSource } from './game/ground-fleet.js';
 import { GROUND_TOOLS, canCross, validateWorkPath } from './game/ground-route.js';
 import { createMission } from './game/mission.js';
-import { MISSIONS } from './game/scenarios.js';
+import { loadProgress, recordMissionResult } from './game/progress.js';
+import { MISSIONS, createRandomMission } from './game/scenarios.js';
 import { createSnapshotHandler } from './game/snapshot-effects.js';
 import { createLightning, createStorm } from './game/storm.js';
 import { createTools } from './game/tools.js';
@@ -463,7 +464,8 @@ export function startSimulator(canvas, minimapCanvas) {
     return { ...day.weather, rain: (baseWeather?.rain ?? 0) / 100 };
   }
   function syncForecast() {
-    hud.showForecast(mission.scenario, baseWeather, mission.scenario.storm ? storm.getForecast() : null);
+    const showDynamic = Boolean(mission.scenario.storm || mission.scenario.windShifts);
+    hud.showForecast(mission.scenario, baseWeather, showDynamic ? storm.getForecast() : null);
   }
   function setDayCycle(enabled) {
     dayCycleEnabled = Boolean(enabled);
@@ -516,10 +518,18 @@ export function startSimulator(canvas, minimapCanvas) {
     startScenario(scenarioConfig);
   }
   function startScenario(scenarioConfig) {
+    const prevDefaultDayCycle = Boolean(currentScenarioConfig?.defaultDayCycle);
     currentScenarioConfig = scenarioConfig ?? MISSIONS.sandbox;
     const scenario = mission.start(currentScenarioConfig);
     const limits = scenario.fleet ?? DEFAULT_FLEET;
     dayCycleElapsed = 0;
+    if (scenario.defaultDayCycle) {
+      dayCycleEnabled = true;
+      hud.setDayCycleChecked(true);
+    } else if (prevDefaultDayCycle) {
+      dayCycleEnabled = false;
+      hud.setDayCycleChecked(false);
+    }
     selectedUnitId = null;
     hoverTruckPoint = null;
     previewCache.key = '';
@@ -571,6 +581,10 @@ export function startSimulator(canvas, minimapCanvas) {
     chooseMission(id) {
       clearScenarioQuery();
       chooseScenario(MISSIONS[id] ?? MISSIONS.sandbox);
+    },
+    startRandomMission() {
+      clearScenarioQuery();
+      chooseScenario(createRandomMission());
     },
     openAar() {
       resumeAfterAar = !paused && !mission.finished;
@@ -661,7 +675,9 @@ export function startSimulator(canvas, minimapCanvas) {
       const simDt = rawDt * timeScale;
       const rainAmt = (baseWeather?.rain ?? 0) / 100;
       mission.advance(simDt, rawDt);
-      if (mission.scenario.storm && !mission.finished) storm.tick(simDt, baseWeather.windDir);
+      if ((mission.scenario.storm || mission.scenario.windShifts) && !mission.finished) {
+        storm.tick(simDt, baseWeather.windDir, { lightning: Boolean(mission.scenario.storm), windShifts: true });
+      }
       if (dayCycleEnabled) dayCycleElapsed += simDt;
       day = currentDay();
       worker.step(Math.min(0.14, simDt * 1.35), mission.buildingCells, currentEnv());
@@ -674,8 +690,10 @@ export function startSimulator(canvas, minimapCanvas) {
       const result = mission.evaluate();
       if (result) {
         setPaused(true);
+        const saved = recordMissionResult(mission.scenario.id, result, mission.elapsed);
+        if (saved.improved) hud.showMissionProgress(saved.all);
         aarRecorder.finalize(mission.elapsed, mission.stats, minimap.captureFrame);
-        hud.showSummary(result, aarRecorder.summarize(), { canContinue: false });
+        hud.showSummary(result, aarRecorder.summarize(), { canContinue: false, isNewRecord: saved.improved });
       }
     } else if (world) {
       const cam = viewport.getCameraMarker();
@@ -696,6 +714,7 @@ export function startSimulator(canvas, minimapCanvas) {
     viewport.render();
   }
 
+  hud.showMissionProgress(loadProgress());
   startScenario(resolveInitialScenario(window.location.search));
   previousTime = performance.now();
   requestAnimationFrame(animate);

@@ -82,6 +82,8 @@ export function bindHudEvents({ weatherInputs, menu, continueBtn, handlers, setT
     btn.addEventListener('click', () => handlers.applyPreset?.(btn.dataset.preset));
   }
   byId('btn-random-seed')?.addEventListener('click', () => handlers.randomizeSeed?.());
+  byId('btn-random-mission')?.addEventListener('click', () => handlers.startRandomMission?.());
+  byId('btn-menu-random-mission')?.addEventListener('click', () => handlers.startRandomMission?.());
   byId('btn-extinguish-all')?.addEventListener('click', () => handlers.extinguishAll?.());
   byId('btn-clear-units')?.addEventListener('click', () => handlers.clearUnits?.());
   byId('btn-toggle-buildings')?.addEventListener('click', () => handlers.toggleSandboxBuildings?.());

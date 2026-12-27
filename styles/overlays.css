@@ -118,7 +118,7 @@
 }
 
 .modal-card {
-  width: min(920px, 100%);
+  width: min(960px, 100%);
   max-height: 92vh;
   overflow-y: auto;
   background: #0e1520;
@@ -136,6 +136,25 @@
   margin-bottom: 16px;
 }
 
+.modal-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-random-header {
+  white-space: nowrap;
+  padding: 0 10px;
+  height: 30px;
+  border-color: rgba(56, 217, 245, 0.45);
+  color: #dff8ff;
+}
+
+.btn-random-header:hover {
+  background: rgba(56, 217, 245, 0.16);
+  border-color: var(--cyan);
+}
+
 .modal-header h1 {
   font-size: 22px;
   letter-spacing: 0.04em;
@@ -149,7 +168,7 @@
 
 .mission-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   gap: 12px;
 }
 
@@ -168,6 +187,13 @@
   background: rgba(255, 107, 43, 0.05);
 }
 
+.m-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+
 .m-tag {
   align-self: flex-start;
   font-size: 10px;
@@ -181,6 +207,24 @@
 .m-tag.warn { background: rgba(245, 185, 56, 0.18); color: var(--warn); }
 .m-tag.danger { background: rgba(255, 71, 87, 0.2); color: #ff7c87; }
 .m-tag.storm { background: rgba(168, 125, 255, 0.2); color: #cbb2ff; }
+.m-tag.wind { background: rgba(56, 217, 245, 0.18); color: #7ce8ff; }
+.m-tag.night { background: rgba(99, 132, 255, 0.22); color: #b7c8ff; }
+
+.m-record {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.06);
+  color: #e6eef8;
+  white-space: nowrap;
+}
+.m-record.grade-s { border-color: rgba(245, 185, 56, 0.65); background: rgba(245, 185, 56, 0.18); color: #ffe08a; }
+.m-record.grade-a { border-color: rgba(56, 211, 159, 0.6); background: rgba(56, 211, 159, 0.18); color: #8ff5cf; }
+.m-record.grade-b { border-color: rgba(56, 217, 245, 0.55); background: rgba(56, 217, 245, 0.15); color: #9aeaff; }
+.m-record.grade-c { border-color: rgba(180, 195, 215, 0.45); background: rgba(180, 195, 215, 0.12); color: #cbd8ea; }
 
 .mission-card h3 { font-size: 14.5px; }
 .mission-card p { font-size: 12px; color: var(--muted); line-height: 1.4; flex: 1; }
