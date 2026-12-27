@@ -16,7 +16,8 @@ export function bindMapInput(canvas, {
   dropPreview, groundPreview, selectTool, togglePause,
   previewGroundOrder = null, validateGroundPreview = null, getMaxDropLength = null,
   onCursorHint = () => {}, onHoverPoint = () => {}, onEscape = () => {},
-  onCenterCamera = () => {}, onCycleUnit = () => {}
+  onCenterCamera = () => {}, onCycleUnit = () => {},
+  getPickableUnits = null, onPickUnit = null
 }) {
   let gesture;
   const cursorRing = new THREE.Mesh(
@@ -28,6 +29,26 @@ export function bindMapInput(canvas, {
 
   const raycaster = new THREE.Raycaster();
   const mouseNDC = new THREE.Vector2();
+
+  function getUnitHit(clientX, clientY) {
+    if (!getPickableUnits) return null;
+    const pickables = getPickableUnits();
+    if (!pickables?.length) return null;
+    const rect = canvas.getBoundingClientRect();
+    if (clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom) return null;
+    mouseNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+    mouseNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(mouseNDC, camera);
+    const hits = raycaster.intersectObjects(pickables, true);
+    for (const hit of hits) {
+      let obj = hit.object;
+      while (obj) {
+        if (obj.userData?.unitId) return obj.userData.unitId;
+        obj = obj.parent;
+      }
+    }
+    return null;
+  }
 
   function getTerrainHit(clientX, clientY) {
     const terrainMesh = getTerrain();
@@ -49,13 +70,34 @@ export function bindMapInput(canvas, {
 
   canvas.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || e.shiftKey || gesture) return;
-    const pt = getTerrainHit(e.clientX, e.clientY);
-    if (!pt) return;
     const tool = getTool();
     const air = isAirDropTool(tool);
     const ground = isGroundTool(tool);
+    const pickedUnitId = (!air && tool !== 'ignite' && tool !== 'heli')
+      ? getUnitHit(e.clientX, e.clientY)
+      : null;
+    if (pickedUnitId && tool === 'inspect') {
+      onPickUnit?.(pickedUnitId);
+      return;
+    }
+    const pt = getTerrainHit(e.clientX, e.clientY);
+    if (!pt) {
+      if (pickedUnitId) onPickUnit?.(pickedUnitId);
+      return;
+    }
     if (air || ground || tool === 'ignite') {
-      gesture = { pointerId: e.pointerId, tool, air, ground, start: pt, last: pt, points: [pt] };
+      gesture = {
+        pointerId: e.pointerId,
+        tool, air, ground,
+        start: pt, last: pt, points: [pt],
+        pickedUnitId,
+        startScreen: { x: e.clientX, y: e.clientY }
+      };
+    }
+    if (ground && previewGroundOrder) {
+      const info = previewGroundOrder(tool, [pt]);
+      groundPreview.show([pt], tool, info.valid);
+      onCursorHint(info.hint ? { x: e.clientX, y: e.clientY, text: info.hint, isError: !info.valid } : null);
     }
     if (!air && !ground) useTool(tool, pt, false);
   });
@@ -119,9 +161,17 @@ export function bindMapInput(canvas, {
 
   window.addEventListener('pointerup', (e) => {
     if (!gesture || gesture.pointerId !== e.pointerId || e.button !== 0) return;
-    const { tool, start, air, ground, points } = gesture;
+    const { tool, start, air, ground, points, pickedUnitId, startScreen } = gesture;
     cancelGesture();
     if ((!air && !ground) || e.target !== canvas) return;
+    if (pickedUnitId && ground && startScreen) {
+      const movedPx = Math.hypot(e.clientX - startScreen.x, e.clientY - startScreen.y);
+      if (movedPx < 6) {
+        onPickUnit?.(pickedUnitId);
+        return;
+      }
+      onPickUnit?.(pickedUnitId, { keepSelected: true });
+    }
     const end = getTerrainHit(e.clientX, e.clientY);
     if (!end) return;
     if (air) airDrop(tool, start, end);

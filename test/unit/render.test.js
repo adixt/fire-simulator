@@ -7,6 +7,8 @@ import { createAircraft } from '../../src/render/aircraft.js';
 import { createBuildingModels } from '../../src/render/building-models.js';
 import { createDaylight } from '../../src/render/daylight.js';
 import { FLIR_MAX, FLIR_MIN, FLIR_STOPS, flirPosition } from '../../src/render/flir-palette.js';
+import { createGroundVehicles } from '../../src/render/ground-vehicles.js';
+import { createHelicopters } from '../../src/render/helicopter.js';
 import { createLightningEffect } from '../../src/render/lightning.js';
 import { createQualityController } from '../../src/render/quality.js';
 import { gridToWorld, worldToGrid } from '../../src/world/coordinates.js';
@@ -108,4 +110,55 @@ test('daylight updates sun position, shader illumination and a warm night glow',
   light(night, 140);
   assert.ok(scene.background.r > dark);
   assert.ok(scene.background.equals(scene.fog.color));
+});
+
+test('aircraft and helicopters expose active minimap markers and clear them properly', () => {
+  const scene = new Scene();
+  const aircraft = createAircraft(scene, {
+    queueAction: noop, sampleHeightWorld: () => 5, playTone: noop
+  });
+  const route = createDropRoute({ x: -20, z: 0 }, { x: 20, z: 0 });
+  aircraft.spawnAircraftDrop(route, 'retardant');
+  const planeMarkers = aircraft.getActiveMarkers();
+  assert.equal(planeMarkers.length, 1);
+  assert.equal(planeMarkers[0].type, 'retardant');
+  assert.ok(Number.isFinite(planeMarkers[0].x) && Number.isFinite(planeMarkers[0].z));
+  assert.ok(Number.isFinite(planeMarkers[0].dirX) && Number.isFinite(planeMarkers[0].dirZ));
+  aircraft.clear();
+  assert.deepEqual(aircraft.getActiveMarkers(), []);
+
+  const helis = createHelicopters(scene, {
+    queueAction: noop, sampleHeightWorld: () => 5, playTone: noop,
+    findWaterPoint: () => ({ x: 40, z: 0 })
+  });
+  helis.setLimit(1);
+  helis.dispatch({ x: 0, z: 0 });
+  const heliMarkers = helis.getActiveMarkers();
+  assert.equal(heliMarkers.length, 1);
+  assert.equal(heliMarkers[0].stage, 'approach');
+  assert.ok(Number.isFinite(heliMarkers[0].x) && Number.isFinite(heliMarkers[0].z));
+  helis.clear();
+  assert.deepEqual(helis.getActiveMarkers(), []);
+});
+
+test('ground vehicles expose pickable 3D meshes tagged with unitId and clean up on removal', () => {
+  const scene = new Scene();
+  const vehicles = createGroundVehicles(scene, () => 4);
+  const units = new Map([
+    ['truck-1', { id: 'truck-1', tool: 'truck', x: 10, z: 5, heading: 0, status: 'defending', sprayTarget: null }],
+    ['firebreak-1', { id: 'firebreak-1', tool: 'firebreak', x: -12, z: 8, heading: 1, status: 'working', sprayTarget: null }]
+  ]);
+  vehicles.update(units);
+  const pickables = vehicles.getPickables();
+  assert.equal(pickables.length, 2);
+  const ids = pickables.map(mesh => mesh.userData.unitId);
+  assert.deepEqual(ids.sort(), ['firebreak-1', 'truck-1']);
+  for (const mesh of pickables) {
+    assert.ok(mesh.children.every(part => part.userData.unitId === mesh.userData.unitId));
+  }
+  units.delete('truck-1');
+  vehicles.update(units);
+  assert.deepEqual(vehicles.getPickables().map(mesh => mesh.userData.unitId), ['firebreak-1']);
+  vehicles.clear();
+  assert.deepEqual(vehicles.getPickables(), []);
 });

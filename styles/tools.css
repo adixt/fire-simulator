@@ -39,10 +39,53 @@
   font-weight: 600;
 }
 
+.tool-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
 .tool-cost {
   font-family: var(--font-mono);
   font-size: 10px;
   color: var(--warn);
+}
+
+.tool-badge {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  line-height: 1;
+  padding: 2px 5px;
+  border-radius: 99px;
+  background: rgba(56, 211, 159, 0.16);
+  color: var(--ok);
+  border: 1px solid rgba(56, 211, 159, 0.32);
+}
+
+.tool-badge:empty {
+  display: none;
+}
+
+.tool-badge.busy {
+  background: rgba(255, 71, 87, 0.18);
+  color: #ff9da6;
+  border-color: rgba(255, 71, 87, 0.38);
+}
+
+.tool-badge.cooldown {
+  background: rgba(245, 185, 56, 0.18);
+  color: var(--warn);
+  border-color: rgba(245, 185, 56, 0.42);
+}
+
+.tool-btn.unaffordable .tool-cost {
+  color: #ff7c87;
+}
+
+.tool-btn.unaffordable,
+.tool-btn.unavailable {
+  opacity: 0.62;
 }
 
 .view-grid {

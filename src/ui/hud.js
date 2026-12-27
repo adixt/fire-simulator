@@ -24,8 +24,20 @@ const HELI_STATUS = {
   ready: 'Gotowy', approach: 'Dolot', drop: 'Zrzut', 'to-water': 'Po wodę', dip: 'Nabieranie'
 };
 
+const TOOL_MIN_COSTS = { water: 120, retardant: 220, firebreak: 60, truck: 60, heli: 75 };
+const CONTEXT_HINTS = {
+  ignite: 'Ogień / Zaporowy: LPM lub przeciągnij, aby podpalić pas • PPM/Q/E = obrót • C = centruj',
+  water: 'Canadair CL-415: kliknij lub przeciągnij pas zrzutu (maks. 85 m) • Tankuje na rzece',
+  retardant: 'Phos-Chek: kliknij lub przeciągnij pas retardantu (maks. 85 m) • Przeładowanie 18 s',
+  firebreak: 'Buldożer: przeciągnij trasę pasa mineralnego • Podgląd A* na żywo • Tab = kolejna jednostka',
+  truck: 'Wóz gaśniczy: kliknij punkt (obrona 20 m) lub przeciągnij trasę • Tankuje przy rzece/zbiorniku',
+  heli: 'Śmigłowiec Bambi: kliknij cel precyzyjnego zrzutu wody z zawisu • Nabiera wodę z rzeki/zbiornika',
+  inspect: 'Inspektor fizyki: najedź lub kliknij komórkę terenu (lub pojazd) • Panel po prawej'
+};
+
 export function createHud() {
   let toastTimer;
+  let toastFocus = null;
   let lastFleetSignature = '';
   const toast = byId('toast');
   const cursorHint = byId('cursor-hint');
@@ -40,11 +52,29 @@ export function createHud() {
   const aarView = createAarView();
   setupFlirLegend(byId('flir-colors'), byId('flir-ticks'));
 
-  function showToast(message) {
-    toast.textContent = message;
+  function showToast(message, { focus = null } = {}) {
+    toastFocus = focus;
+    toast.textContent = focus ? `${message} • 📍` : message;
+    toast.classList.toggle('actionable', Boolean(focus));
+    if (focus) toast.title = 'Kliknij, aby przejść kamerą do zdarzenia';
+    else toast.removeAttribute('title');
     toast.classList.remove('hidden');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toast.classList.add('hidden'), 3200);
+    toastTimer = setTimeout(() => {
+      toast.classList.add('hidden');
+      toastFocus = null;
+      toast.classList.remove('actionable');
+    }, focus ? 4800 : 3200);
+  }
+
+  function consumeToastFocus() {
+    if (!toastFocus) return null;
+    const target = toastFocus;
+    toastFocus = null;
+    toast.classList.add('hidden');
+    toast.classList.remove('actionable');
+    clearTimeout(toastTimer);
+    return target;
   }
 
   function showCursorHint(hint) {
@@ -54,9 +84,14 @@ export function createHud() {
     }
     cursorHint.textContent = hint.text;
     cursorHint.classList.toggle('error', Boolean(hint.isError));
-    cursorHint.style.left = `${Math.min(window.innerWidth - 220, hint.x + 14)}px`;
-    cursorHint.style.top = `${Math.max(12, hint.y - 28)}px`;
     cursorHint.classList.remove('hidden');
+    const pad = 12;
+    const width = cursorHint.offsetWidth || 200;
+    const height = cursorHint.offsetHeight || 28;
+    const left = Math.max(pad, Math.min(window.innerWidth - width - pad, hint.x + 14));
+    const top = Math.max(66, Math.min(window.innerHeight - height - pad, hint.y - height - 8));
+    cursorHint.style.left = `${left}px`;
+    cursorHint.style.top = `${top}px`;
   }
 
   function readWeather() {
@@ -126,6 +161,8 @@ export function createHud() {
       forestBar.style.width = '100%';
       forestBar.classList.remove('danger');
     }
+    const inspectorBox = byId('inspector-box');
+    if (inspectorBox) inspectorBox.open = false;
     menu.classList.add('hidden');
     hideSummary();
   }
@@ -180,6 +217,8 @@ export function createHud() {
   }
 
   function showInspection(cell) {
+    const inspectorBox = byId('inspector-box');
+    if (inspectorBox) inspectorBox.open = true;
     setText('insp-tile', `Kafel [${cell.tx},${cell.tz}] • ${cell.active ? 'AKTYWNY' : 'ŚPI'}`);
     setText('insp-tg', `${cell.tg.toFixed(0)}°C`);
     setText('insp-tu', `${cell.tu.toFixed(0)}°C`);
@@ -284,6 +323,69 @@ export function createHud() {
     }
   }
 
+  function updateToolStates(budget, aircraftFleet = null, groundSummary = null, heliFleet = null) {
+    const badges = {
+      water: () => {
+        if (!aircraftFleet?.water) return null;
+        const { ready, total } = aircraftFleet.water;
+        return { text: `${ready}/${total}`, busy: ready === 0, cooldown: false };
+      },
+      retardant: () => {
+        if (!aircraftFleet?.retardant || !Number.isFinite(aircraftFleet.retardant.total)) return null;
+        const { ready, total, minReloadSec } = aircraftFleet.retardant;
+        const cooling = ready === 0 && minReloadSec > 0;
+        return {
+          text: cooling ? `⏳ ${Math.ceil(minReloadSec)}s` : `${ready}/${total}`,
+          busy: ready === 0 && !cooling,
+          cooldown: cooling
+        };
+      },
+      heli: () => {
+        if (!heliFleet) return null;
+        const { ready, total } = heliFleet;
+        return { text: total > 0 ? `${ready}/${total}` : '—', busy: ready === 0, cooldown: false };
+      },
+      firebreak: () => {
+        const info = groundSummary?.firebreak;
+        if (!info) return null;
+        const available = info.idle + (info.total - info.deployed);
+        return { text: `${available}/${info.total}`, busy: available === 0, cooldown: false };
+      },
+      truck: () => {
+        const info = groundSummary?.truck;
+        if (!info) return null;
+        const available = info.idle + (info.total - info.deployed);
+        return { text: `${available}/${info.total}`, busy: available === 0, cooldown: false };
+      }
+    };
+
+    for (const [tool, compute] of Object.entries(badges)) {
+      const btn = document.querySelector(`.tool-btn[data-tool="${tool}"]`);
+      if (!btn) continue;
+      const state = compute();
+      const badge = btn.querySelector(`[data-badge="${tool}"]`);
+      if (badge) {
+        badge.textContent = state?.text ?? '';
+        badge.classList.toggle('busy', Boolean(state?.busy));
+        badge.classList.toggle('cooldown', Boolean(state?.cooldown));
+      }
+      const minCost = TOOL_MIN_COSTS[tool] ?? 0;
+      btn.classList.toggle('unaffordable', Number.isFinite(budget) && budget < minCost);
+      btn.classList.toggle('unavailable', Boolean(state?.busy || state?.cooldown));
+    }
+  }
+
+  function showContextBar(tool, selectedUnit = null) {
+    const bar = byId('context-bar');
+    if (!bar) return;
+    if (selectedUnit) {
+      const status = GROUND_STATUS[selectedUnit.status] ?? selectedUnit.status;
+      bar.textContent = `Zaznaczono: ${selectedUnit.label} (${status}) • Kliknij lub przeciągnij, aby przekierować • Tab = następna • Esc = odznacz`;
+      return;
+    }
+    bar.textContent = CONTEXT_HINTS[tool] ?? '';
+  }
+
   return {
     bind: handlers => bindHudEvents({
       weatherInputs: [windSpeed, windDir, humidity],
@@ -294,10 +396,20 @@ export function createHud() {
       hideSummary,
       stopAar: () => aarView.stop()
     }),
-    showToast, showCursorHint, readWeather, showWeather, showDayCycle, showDropReport,
+    showToast, consumeToastFocus, showCursorHint, readWeather, showWeather, showDayCycle, showDropReport,
     showMission, showSummary, hideSummary, showTelemetry, showInspection, showWindShift, showUnits,
-    setPaused: paused => setText('btn-pause', paused ? '▶' : '⏸'),
-    selectTool: tool => document.querySelectorAll('.tool-btn').forEach(button => button.classList.toggle('active', button.dataset.tool === tool)),
+    updateToolStates, showContextBar,
+    setPaused(paused) {
+      setText('btn-pause', paused ? '▶' : '⏸');
+      byId('pause-banner')?.classList.toggle('hidden', !paused);
+    },
+    selectTool(tool) {
+      document.querySelectorAll('.tool-btn').forEach(button => button.classList.toggle('active', button.dataset.tool === tool));
+      if (tool === 'inspect') {
+        const inspectorBox = byId('inspector-box');
+        if (inspectorBox) inspectorBox.open = true;
+      }
+    },
     selectView(view) {
       document.querySelectorAll('.view-btn').forEach(button => button.classList.toggle('active', button.dataset.view === view));
       byId('flir-legend').classList.toggle('hidden', view !== 'flir');

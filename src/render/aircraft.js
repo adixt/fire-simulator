@@ -212,6 +212,15 @@ export function createAircraft(scene, {
       canadairs.length = 0;
       retardantReloads.length = 0;
     },
+    getActiveMarkers() {
+      return planes.map(p => ({
+        x: p.mesh.position.x,
+        z: p.mesh.position.z,
+        dirX: p.direction.x,
+        dirZ: p.direction.z,
+        type: p.type
+      }));
+    },
     get waterStatus() { return getWaterStatus(); },
     get fleetStatus() {
       const readyWater = (limits.water - canadairs.length) + canadairs.filter(p => p.stage.name === 'ready').length;

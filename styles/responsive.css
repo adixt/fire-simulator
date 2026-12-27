@@ -1,8 +1,47 @@
-@media (max-width: 960px) {
+@media (max-width: 1120px) {
   #left-panel, #right-panel {
-    width: 220px;
+    width: 226px;
+  }
+  .panel-toggle-left {
+    left: 242px;
+  }
+  .panel-toggle-right {
+    right: 242px;
   }
   .telemetry-strip {
     gap: 10px;
+  }
+}
+
+@media (max-width: 960px) {
+  #left-panel, #right-panel {
+    width: 214px;
+    padding: 10px;
+  }
+  .panel-toggle-left {
+    left: 228px;
+  }
+  .panel-toggle-right {
+    right: 228px;
+  }
+  .telemetry-strip {
+    gap: 8px;
+  }
+  .metric-val {
+    font-size: 11px;
+  }
+}
+
+@media (max-width: 820px) {
+  .brand .badge {
+    display: none;
+  }
+  .context-bar {
+    font-size: 10px;
+    padding: 4px 10px;
+  }
+  .pause-banner {
+    font-size: 10.5px;
+    padding: 5px 7px 5px 11px;
   }
 }
