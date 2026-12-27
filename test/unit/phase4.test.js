@@ -40,6 +40,14 @@ test('parseScenarioParams validates, clamps and preserves original mission defin
   assert.equal(roundTrip.searchParams.get('dir'), '0');
   assert.equal(roundTrip.searchParams.get('rh'), '18');
   assert.equal(roundTrip.searchParams.get('hour'), '23');
+  assert.equal(roundTrip.searchParams.get('rain'), null);
+
+  const rainy = parseScenarioParams('?mission=sandbox&rain=140');
+  assert.equal(rainy.overrides.rain, 100);
+  const rainyUrl = new URL(buildScenarioUrl('https://example.github.io/fire-simulator/', MISSIONS.sandbox, {
+    windSpeed: 18, windDir: 90, rh: 28, rain: 45
+  }));
+  assert.equal(rainyUrl.searchParams.get('rain'), '45');
 });
 
 test('heightMapFromImageData handles contrast stretching, water threshold and flat images', () => {

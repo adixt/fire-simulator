@@ -4,6 +4,19 @@ import { waterRemainingAfterFlight } from './water-drop.js';
 
 export function applyAction(state, cmd) {
   const { N, TILE, riverMask, terrainMask, Tg, Tu, Tc, Fg, Fu, Fc, Mg, Mu, Mc, retardant, charMap, emberHeat } = state;
+  if (cmd.action === 'extinguishAll') {
+    Tg.fill(T_AMB);
+    Tu.fill(T_AMB);
+    Tc.fill(T_AMB);
+    state.Tg2.fill(T_AMB);
+    state.Tu2.fill(T_AMB);
+    state.Tc2.fill(T_AMB);
+    emberHeat.fill(0);
+    state.tileActive.fill(0);
+    state.tileNext.fill(0);
+    state.o2Map.fill(1.0);
+    return;
+  }
   const gx0 = cmd.gx | 0;
   const gz0 = cmd.gz | 0;
   const rad = Math.max(1, Math.ceil(cmd.radius || 5));
@@ -37,6 +50,10 @@ export function applyAction(state, cmd) {
           Tc[i] = Math.max(Tc[i], 560 * falloff);
           Mu[i] *= 0.25; Mc[i] *= 0.3;
         }
+      } else if (cmd.action === 'backburn') {
+        if (retardant[i] > 0.45) continue;
+        Tg[i] = Math.max(Tg[i], T_AMB + 520 * (0.6 + 0.4 * falloff));
+        Mg[i] = Math.max(0, Mg[i] - 0.55 * falloff);
       } else if (cmd.action === 'water') {
         const dose = (cmd.strength ?? 1.0) * falloff;
         let cool = dose;

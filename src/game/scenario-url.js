@@ -47,6 +47,12 @@ export function parseScenarioParams(search) {
     hasParams = true;
   }
 
+  const rain = parseIntParam(params, 'rain');
+  if (rain !== null) {
+    overrides.rain = clampInt(rain, 0, 100);
+    hasParams = true;
+  }
+
   return { id, overrides, hasParams };
 }
 
@@ -63,6 +69,8 @@ export function buildScenarioUrl(baseUrl, scenario, weather) {
   params.set('wind', String(Math.round(weather?.windSpeed ?? scenario.windSpeed)));
   params.set('dir', String(((Math.round(weather?.windDir ?? scenario.windDir) % 360) + 360) % 360));
   params.set('rh', String(Math.round(weather?.rh ?? scenario.rh)));
+  const rain = clampInt(Math.round(weather?.rain ?? scenario.rain ?? 0), 0, 100);
+  if (rain > 0) params.set('rain', String(rain));
   if (scenario.startHour !== undefined) {
     params.set('hour', String(clampInt(Math.round(scenario.startHour), 0, 23)));
   }

@@ -10,10 +10,12 @@ export function createLightning(margin) {
 export function createStorm({ onLightning, onWindChange }) {
   let lightningTimer;
   let windTimer;
+  let pendingWindDir = null;
 
   function reset() {
     lightningTimer = 16;
     windTimer = 26;
+    pendingWindDir = null;
   }
 
   function tick(dt, currentWindDir) {
@@ -24,12 +26,24 @@ export function createStorm({ onLightning, onWindChange }) {
     }
 
     windTimer -= dt;
+    if (windTimer <= 20 && pendingWindDir === null) {
+      pendingWindDir = (currentWindDir + 35 + Math.floor(Math.random() * 45)) % 360;
+    }
     if (windTimer <= 0) {
       windTimer = 30;
-      const windDir = (currentWindDir + 35 + Math.floor(Math.random() * 45)) % 360;
+      const windDir = pendingWindDir ?? (currentWindDir + 35 + Math.floor(Math.random() * 45)) % 360;
+      pendingWindDir = null;
       onWindChange(windDir);
     }
   }
 
-  return { reset, tick };
+  function getForecast() {
+    return {
+      lightningIn: Math.max(0, lightningTimer),
+      windShiftIn: Math.max(0, windTimer),
+      nextWindDir: pendingWindDir
+    };
+  }
+
+  return { reset, tick, getForecast };
 }

@@ -93,15 +93,17 @@ export function createState(msg) {
     Tg, Tu, Tc, Tg2, Tu2, Tc2, Fg, Fu, Fc, Mg, Mu, Mc, retardant, charMap, emberHeat, trunkHP, o2Map,
     tileActive, tileNext, vx, vz, vx0, vz0, wz, vort, div, p,
     windSpeed, windDirDeg, relHumidity, burnPeriod: msg.burnPeriod ?? 0,
+    rain: clamp(msg.rain ?? 0, 0, 1),
     fuelWeatherElapsed: 0, fuelWeatherBand: 0, rand
   };
 }
 
-export function updateEnvironment(state, { windSpeed, windDir, rh, burnPeriod }) {
+export function updateEnvironment(state, { windSpeed, windDir, rh, burnPeriod, rain }) {
   if (windSpeed !== undefined) state.windSpeed = windSpeed;
   if (windDir !== undefined) state.windDirDeg = windDir;
   if (rh !== undefined) state.relHumidity = rh;
   if (burnPeriod !== undefined) state.burnPeriod = burnPeriod;
+  if (rain !== undefined) state.rain = clamp(rain, 0, 1);
 }
 
 export function inspectCell(state, gx, gz) {
