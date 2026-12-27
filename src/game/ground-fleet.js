@@ -5,8 +5,8 @@ import { GROUND_TOOLS, WORK_SPACING, canCross, findGroundPath, groundSpeed, plan
 const DEPLOY_DELAY = 0.45;
 export const TRUCK_CANNON_RANGE = 20;
 export const TRUCK_WATER_MAX = 100;
-const CANNON_WATER_COST = 5;
-const CANNON_COOLDOWN = 0.72;
+const CANNON_WATER_COST = 4;
+const CANNON_COOLDOWN = 0.58;
 const WORK_WATER_COST = 3.5;
 const REFILL_RATE = 34;
 const REFILL_PROXIMITY = 14;
@@ -398,8 +398,8 @@ export function createGroundFleet({
             source: 'ground',
             gx: target.gx,
             gz: target.gz,
-            radius: 5,
-            strength: 0.95
+            radius: 6,
+            strength: 1.1
           });
           if (config.enableWaterTank) unit.water = Math.max(0, unit.water - CANNON_WATER_COST);
           unit.sprayTarget = { x: target.x, z: target.z, timer: 0.6 };

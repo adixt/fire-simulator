@@ -225,3 +225,91 @@ test('rain wets fuel, cools fire, dampens embers, backburn burns surface only, a
   assert.equal(backburnState.emberHeat[INDEX], 0);
   assert.ok(backburnState.tileActive.every(value => value === 0));
 });
+
+test('firebreaks and retardant barriers contain wildfire without thermal waves crossing bare ground', () => {
+  const makeState = (fuelArr, windSpeed, rh = 18) => createState({
+    gridN: N, tileSize: 8, fluidN: 8, worldSize: 64,
+    windSpeed, windDir: 90, rh, seed: 2,
+    slopeX: new Float32Array(CELLS), slopeZ: new Float32Array(CELLS),
+    riverMask: new Uint8Array(CELLS), roadMask: new Uint8Array(CELLS), speciesMap: new Uint8Array(CELLS),
+    fuelG: fuelArr, fuelU: fuelArr, fuelC: fuelArr
+  });
+
+  // 1. Isolated 5x5 fuel patch on bare ground must burn out without heating distant bare cells
+  const patchFuel = new Float32Array(CELLS);
+  for (let gz = 14; gz <= 18; gz++) {
+    for (let gx = 14; gx <= 18; gx++) {
+      patchFuel[gz * N + gx] = 1;
+    }
+  }
+  const patchState = makeState(patchFuel, 24, 15);
+  applyAction(patchState, { action: 'ignite', gx: 16, gz: 16, radius: 2 });
+  let lastPatch = null;
+  for (let i = 0; i < 240; i++) lastPatch = stepFire(patchState, 0.1);
+  for (let gz = 0; gz < N; gz++) {
+    for (let gx = 0; gx < N; gx++) {
+      if (gx <= 10 || gx >= 22 || gz <= 10 || gz >= 22) {
+        assert.ok(patchState.Tg[gz * N + gx] < 40, `bare cell (${gx},${gz}) overheated: ${patchState.Tg[gz * N + gx]}`);
+      }
+    }
+  }
+  assert.ok(lastPatch.totalPowerMW < 0.5, `expected isolated patch to die out, got ${lastPatch.totalPowerMW} MW`);
+
+  // 2. Closed bulldozer firebreak ring contains wildfire
+  const fbState = makeState(new Float32Array(CELLS).fill(1), 20, 18);
+  for (let k = 11; k <= 21; k++) {
+    applyAction(fbState, { action: 'firebreak', gx: k, gz: 11, radius: 2 });
+    applyAction(fbState, { action: 'firebreak', gx: k, gz: 21, radius: 2 });
+    applyAction(fbState, { action: 'firebreak', gx: 11, gz: k, radius: 2 });
+    applyAction(fbState, { action: 'firebreak', gx: 21, gz: k, radius: 2 });
+  }
+  applyAction(fbState, { action: 'ignite', gx: 16, gz: 16, radius: 2 });
+  for (let i = 0; i < 300; i++) stepFire(fbState, 0.1);
+  for (let gz = 0; gz < N; gz++) {
+    for (let gx = 0; gx < N; gx++) {
+      if (gx <= 8 || gx >= 24 || gz <= 8 || gz >= 24) {
+        const idx = gz * N + gx;
+        assert.equal(fbState.charMap[idx], 0, `firebreak breached at (${gx},${gz})`);
+        assert.ok(fbState.Tg[idx] < 50, `outside firebreak overheated at (${gx},${gz}): ${fbState.Tg[idx]}`);
+      }
+    }
+  }
+
+  // 3. Closed retardant ring contains wildfire
+  const retState = makeState(new Float32Array(CELLS).fill(1), 20, 18);
+  for (let k = 10; k <= 22; k++) {
+    applyAction(retState, { action: 'retardant', gx: k, gz: 10, radius: 2 });
+    applyAction(retState, { action: 'retardant', gx: k, gz: 22, radius: 2 });
+    applyAction(retState, { action: 'retardant', gx: 10, gz: k, radius: 2 });
+    applyAction(retState, { action: 'retardant', gx: 22, gz: k, radius: 2 });
+  }
+  applyAction(retState, { action: 'ignite', gx: 16, gz: 16, radius: 2 });
+  for (let i = 0; i < 300; i++) stepFire(retState, 0.1);
+  for (let gz = 0; gz < N; gz++) {
+    for (let gx = 0; gx < N; gx++) {
+      if (gx <= 7 || gx >= 25 || gz <= 7 || gz >= 25) {
+        const idx = gz * N + gx;
+        assert.equal(retState.charMap[idx], 0, `retardant breached at (${gx},${gz})`);
+        assert.ok(retState.Tg[idx] < 50, `outside retardant overheated at (${gx},${gz}): ${retState.Tg[idx]}`);
+      }
+    }
+  }
+
+  // 4. Ember and treefall spotting respect bare ground, retardant, and wet fuel
+  const spot = flatState();
+  applyAction(spot, { action: 'firebreak', gx: 6, gz: 6, radius: 1 });
+  applyAction(spot, { action: 'ignite', source: 'ember', gx: 6, gz: 6, radius: 1, strength: 0.7 });
+  assert.equal(spot.Tg[6 * N + 6], T_AMB);
+
+  applyAction(spot, { action: 'retardant', gx: 10, gz: 6, radius: 1 });
+  applyAction(spot, { action: 'ignite', source: 'ember', gx: 10, gz: 6, radius: 1, strength: 0.7 });
+  assert.equal(spot.Tg[6 * N + 10], T_AMB);
+
+  spot.Mg[6 * N + 14] = 0.45;
+  applyAction(spot, { action: 'ignite', source: 'treefall', gx: 14, gz: 6, radius: 1, strength: 0.65 });
+  assert.equal(spot.Tg[6 * N + 14], T_AMB);
+
+  spot.Mg[6 * N + 20] = 0.1;
+  applyAction(spot, { action: 'ignite', source: 'ember', gx: 20, gz: 6, radius: 1, strength: 0.7 });
+  assert.ok(spot.Tg[6 * N + 20] > 300);
+});

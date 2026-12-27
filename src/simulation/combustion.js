@@ -67,8 +67,14 @@ export const CROWN_LAYER = {
   maxTemp: 1160
 };
 
-function stepFuelLayer(temp, fuelArr, moistArr, charArr, i, heatIn, dt, o2, retBlock, resinBoost, burnMultiplier, windMag, layer, out) {
-  let t = temp + heatIn * dt * layer.heatScale;
+function stepFuelLayer(temp, fuelArr, moistArr, charArr, i, heatIn, maxNbTemp, dt, o2, retVal, resinBoost, burnMultiplier, windMag, layer, out) {
+  const hasFuel = fuelArr[i] > 0.005;
+  const retBlock = Math.max(0, 1.0 - retVal * 1.12);
+  const burnFactor = hasFuel ? retBlock : 0;
+  const coupling = layer.heatScale * (0.28 + 0.72 * burnFactor);
+  let t = temp + heatIn * dt * coupling;
+  if (maxNbTemp > temp && t > maxNbTemp) t = maxNbTemp;
+
   if (t > layer.evapTemp && moistArr[i] > 0) {
     const evap = Math.min(moistArr[i], (t - layer.evapTemp) * layer.evapRate * dt);
     moistArr[i] -= evap;
@@ -77,7 +83,8 @@ function stepFuelLayer(temp, fuelArr, moistArr, charArr, i, heatIn, dt, o2, retB
 
   let burn = 0;
   let qComb = 0;
-  if (t > layer.ignTemp && fuelArr[i] > 0.005 && moistArr[i] < layer.moistMax) {
+  const effIgnTemp = layer.ignTemp + retVal * 380;
+  if (hasFuel && retBlock > 0 && t > effIgnTemp && moistArr[i] < layer.moistMax) {
     const flaming = layer.flamingTemp > 0 && t <= layer.flamingTemp ? layer.flamingLow : 1.0;
     const rate = clamp((t - layer.rateOffset) / layer.rateDiv, layer.rateMin, layer.rateMax)
       * fuelArr[i] * o2 * retBlock * resinBoost * flaming;
@@ -89,7 +96,8 @@ function stepFuelLayer(temp, fuelArr, moistArr, charArr, i, heatIn, dt, o2, retB
     charArr[i] = Math.min(1.0, charArr[i] + burn * layer.charFactor);
   }
 
-  t -= (t - T_AMB) * (layer.coolBase + windMag * layer.coolWind) * dt;
+  const coolMult = 3.2 - 2.2 * burnFactor;
+  t -= (t - T_AMB) * (layer.coolBase * coolMult + windMag * layer.coolWind) * dt;
   out.temp = clamp(t, T_AMB, layer.maxTemp);
   out.burn = burn;
   out.heat = qComb;
@@ -114,6 +122,9 @@ export function stepCell(state, i, gx, gz, fi, dt, burnMultiplier, events, scrat
   let heatInG = 0;
   let heatInU = 0;
   let heatInC = 0;
+  let maxNbG = tg;
+  let maxNbU = tu;
+  let maxNbC = tc;
   const nOffsets = scratch.nOffsets;
   const ndx = scratch.ndx;
   const ndz = scratch.ndz;
@@ -124,30 +135,47 @@ export function stepCell(state, i, gx, gz, fi, dt, burnMultiplier, events, scrat
     const dirZ = -ndz[k];
     const windAlign = Math.max(0, wvx * dirX + wvz * dirZ);
     const slopeAlign = Math.max(0, sx * dirX + sz * dirZ);
+    const nbRetBlock = Math.max(0, 1.0 - retardant[ni] * 1.12);
 
     const nTg = Tg[ni];
     if (nTg > tg) {
-      const radG = nTg > 260 ? Math.pow((nTg - 220) * 0.0014, 3.2) * 185 : 0;
+      if (nTg > maxNbG) maxNbG = nTg;
+      const diff = Math.min(1, (nTg - tg) / 360);
+      const radG = (nTg > 260 && Fg[ni] > 0.005 && nbRetBlock > 0) ? Math.pow((nTg - 220) * 0.0014, 3.2) * 185 * diff * nbRetBlock : 0;
       heatInG += ((nTg - tg) * 0.28 + radG) * (1.0 + windAlign * 0.24 + slopeAlign * 3.1);
     }
     const nTu = Tu[ni];
     if (nTu > tu) {
-      const radU = nTu > 280 ? Math.pow((nTu - 240) * 0.0014, 3.2) * 160 : 0;
+      if (nTu > maxNbU) maxNbU = nTu;
+      const diff = Math.min(1, (nTu - tu) / 360);
+      const radU = (nTu > 280 && Fu[ni] > 0.005 && nbRetBlock > 0) ? Math.pow((nTu - 240) * 0.0014, 3.2) * 160 * diff * nbRetBlock : 0;
       heatInU += ((nTu - tu) * 0.22 + radU) * (1.0 + windAlign * 0.22 + slopeAlign * 2.4);
     }
     const nTc = Tc[ni];
     if (nTc > tc) {
-      const radC = nTc > 300 ? Math.pow((nTc - 260) * 0.0014, 3.2) * 230 : 0;
+      if (nTc > maxNbC) maxNbC = nTc;
+      const diff = Math.min(1, (nTc - tc) / 360);
+      const radC = (nTc > 300 && Fc[ni] > 0.005 && nbRetBlock > 0) ? Math.pow((nTc - 260) * 0.0014, 3.2) * 230 * diff * nbRetBlock : 0;
       heatInC += ((nTc - tc) * 0.26 + radC) * (1.0 + windAlign * 0.34 + slopeAlign * 2.1);
     }
   }
 
+  const retVal = retardant[i];
+  const selfRetBlock = Math.max(0, 1.0 - retVal * 1.12);
   const convUp = 1.0 + wwz * 0.14;
-  if (tg > tu) heatInU += (tg - tu) * 0.42 * convUp;
-  if (tu > tc) heatInC += (tu - tc) * 0.36 * convUp;
-  if (tc > tu) heatInU += (tc - tu) * 0.12;
+  if (tg > tu && Fg[i] > 0.005 && selfRetBlock > 0) {
+    heatInU += (tg - tu) * 0.42 * convUp * selfRetBlock;
+    if (tg > maxNbU) maxNbU = tg;
+  }
+  if (tu > tc && Fu[i] > 0.005 && selfRetBlock > 0) {
+    heatInC += (tu - tc) * 0.36 * convUp * selfRetBlock;
+    if (tu > maxNbC) maxNbC = tu;
+  }
+  if (tc > tu && Fc[i] > 0.005 && selfRetBlock > 0) {
+    heatInU += (tc - tu) * 0.12 * selfRetBlock;
+    if (tc > maxNbU) maxNbU = tc;
+  }
 
-  const retBlock = 1.0 - retardant[i] * 0.88;
   const sp = speciesMap[i];
   const resinBoost = sp === 0 ? 1.25 : (sp === 2 ? 1.42 : 0.84);
   const layerOut = scratch.layer;
@@ -164,12 +192,12 @@ export function stepCell(state, i, gx, gz, fi, dt, burnMultiplier, events, scrat
 
   let o2 = clamp(o2Map[i] + (1.0 - o2Map[i]) * (0.45 + windMag * 0.12) * dt, 0.18, 1.0);
 
-  stepFuelLayer(tg, Fg, Mg, charMap, i, heatInG, dt, o2, retBlock, resinBoost, burnMultiplier, windMag, GROUND_LAYER, layerOut);
+  stepFuelLayer(tg, Fg, Mg, charMap, i, heatInG, maxNbG, dt, o2, retVal, resinBoost, burnMultiplier, windMag, GROUND_LAYER, layerOut);
   tg = layerOut.temp;
   const qCombG = layerOut.heat;
   o2 = layerOut.o2;
 
-  stepFuelLayer(tu, Fu, Mu, charMap, i, heatInU, dt, o2, retBlock, resinBoost, burnMultiplier, windMag, UNDERSTORY_LAYER, layerOut);
+  stepFuelLayer(tu, Fu, Mu, charMap, i, heatInU, maxNbU, dt, o2, retVal, resinBoost, burnMultiplier, windMag, UNDERSTORY_LAYER, layerOut);
   tu = layerOut.temp;
   const trunkBurn = layerOut.burn;
   const qCombU = layerOut.heat;
@@ -183,14 +211,14 @@ export function stepCell(state, i, gx, gz, fi, dt, burnMultiplier, events, scrat
     }
   }
 
-  stepFuelLayer(tc, Fc, Mc, charMap, i, heatInC, dt, o2, retBlock, resinBoost, burnMultiplier, windMag, CROWN_LAYER, layerOut);
+  stepFuelLayer(tc, Fc, Mc, charMap, i, heatInC, maxNbC, dt, o2, retVal, resinBoost, burnMultiplier, windMag, CROWN_LAYER, layerOut);
   tc = layerOut.temp;
   const crownBurn = layerOut.burn;
   const qCombC = layerOut.heat;
   o2 = layerOut.o2;
 
-  if (crownBurn > 0 && tc > 520 && wwz > 5.0 && events.spottingEvents.length < 14
-    && rand() < 0.0038 * dt * (1 + windMag * 0.15) * (1 - rain * 0.92)) {
+  if (crownBurn > 0 && tc > 640 && wwz > 7.5 && windMag > 3.5 && events.spottingEvents.length < 4
+    && rand() < 0.0012 * dt * (1 + windMag * 0.12) * (1 - rain * 0.92)) {
     events.spottingEvents.push({
       gx, gz,
       vx: wvx * (0.95 + rand() * 0.55) + (rand() - 0.5) * 3.0,
@@ -217,8 +245,8 @@ export function stepCell(state, i, gx, gz, fi, dt, burnMultiplier, events, scrat
     if (heat > 0) emberHot = true;
   }
 
-  if (retardant[i] > 0 && tg > 380) {
-    retardant[i] = Math.max(0, retardant[i] - 0.012 * dt);
+  if (retardant[i] > 0 && tg > 450) {
+    retardant[i] = Math.max(0, retardant[i] - 0.004 * dt);
   }
 
   o2Map[i] = clamp(o2, 0.15, 1.0);
