@@ -56,8 +56,8 @@ export const MISSIONS = {
     desc: 'Pożar wspina się stromym zboczem (efekt kominowy). Zatrzymaj front przed tartakiem na grzbiecie!',
     seed: 7719,
     startHour: 13,
-    windSpeed: 24,
-    windDir: 72,
+    windSpeed: 26,
+    windDir: 84,
     rh: 16,
     budget: 1100,
     regen: 15,
@@ -66,7 +66,7 @@ export const MISSIONS = {
     buildings: [
       { type: 'sawmill', x: 74, z: -10 }, { type: 'cabin', x: 84, z: 0 }, { type: 'tank', x: 74, z: 12 }
     ],
-    initialFires: [{ x: -75, z: 20, r: 10 }],
+    initialFires: [{ x: -75, z: 14, r: 10 }],
     storm: false,
     canyon: true,
     bridges: [],

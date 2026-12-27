@@ -282,3 +282,26 @@ test('ignite tool uses paid controlled backburn in campaigns while remaining fre
   assert.equal(actions[0].action, 'ignite');
   assert.equal(actions[0].radius, 5);
 });
+
+test('early containment win ignores harmless cooling ash but waits while rekindleRisk or activeFireCells remain', () => {
+  const mission = createMission();
+  mission.start('village');
+  mission.recordSnapshot({
+    stats: { burnedPct: 8, burnedHa: 1.5, totalPowerMW: 15, activeFireCells: 12, rekindleRisk: 0, activeTiles: 2, hotspots: 5, physicsMs: 2 }
+  });
+  mission.advance(16, 16);
+
+  mission.recordSnapshot({
+    stats: { burnedPct: 8, burnedHa: 1.5, totalPowerMW: 0, activeFireCells: 0, rekindleRisk: 3, activeTiles: 2, hotspots: 50, physicsMs: 2 }
+  });
+  mission.advance(5, 5);
+  assert.equal(mission.evaluate(), null);
+
+  mission.recordSnapshot({
+    stats: { burnedPct: 8, burnedHa: 1.5, totalPowerMW: 0, activeFireCells: 0, rekindleRisk: 0, activeTiles: 4, hotspots: 120, physicsMs: 2 }
+  });
+  mission.advance(4, 4);
+  const result = mission.evaluate();
+  assert.equal(result.won, true);
+  assert.match(result.reason, /całkowicie ugaszony/);
+});

@@ -549,6 +549,7 @@ export function startSimulator(canvas, minimapCanvas) {
     },
     extinguishAll() {
       worker.queue({ action: 'extinguishAll' });
+      layers.particles.clear();
       hud.showToast('💧 Ugaszono cały pożar i żar w pniach.');
     },
     clearUnits() {

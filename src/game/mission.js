@@ -57,8 +57,8 @@ export function createMission() {
     averageWorkerMs = averageWorkerMs === 0 ? stats.physicsMs : averageWorkerMs * 0.9 + stats.physicsMs * 0.1;
 
     const hasActiveFire = (stats.totalPowerMW ?? 0) > 0.05
-      || (stats.activeTiles ?? 0) > 0
-      || (stats.hotspots ?? 0) > 0;
+      || (stats.activeFireCells != null ? stats.activeFireCells > 0 : (stats.activeTiles ?? 0) > 0)
+      || (stats.rekindleRisk != null ? stats.rekindleRisk > 0 : (stats.hotspots ?? 0) > 0);
     fireActive = hasActiveFire;
     if (hasActiveFire) {
       sawFire = true;

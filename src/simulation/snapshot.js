@@ -3,7 +3,7 @@ import { T_AMB, SURFACE_TEMPERATURE_SPAN, CROWN_TEMPERATURE_SPAN } from './tempe
 import { HOTSPOT_SURFACE_LIMIT, HOTSPOT_TEMPERATURE_SPAN, VISIBLE_EMBER_HEAT } from './hotspots.js';
 
 export function encodeSnapshot(state, { stateBuf, crownBuf, windBuf, tileBuf }) {
-  const { NN, FNN, CELL, Tg, Tu, Tc, Mg, Fg, Fc, riverMask, roadMask, terrainMask,
+  const { N, NN, FNN, CELL, windSpeed, Tg, Tu, Tc, Mg, Fg, Fc, riverMask, roadMask, terrainMask,
     charMap, emberHeat, retardant, vx, vz, wz, vort, tileActive } = state;
   const stateRGBA = new Uint8Array(stateBuf);
   const crownRGBA = new Uint8Array(crownBuf);
@@ -12,6 +12,8 @@ export function encodeSnapshot(state, { stateBuf, crownBuf, windBuf, tileBuf }) 
   let burnedCells = 0;
   let totalLandCells = 0;
   let hotspots = 0;
+  let activeFireCells = 0;
+  let rekindleRisk = 0;
 
   for (let i = 0; i < NN; i++) {
     const o = i * 4;
@@ -20,7 +22,19 @@ export function encodeSnapshot(state, { stateBuf, crownBuf, windBuf, tileBuf }) 
       if (charMap[i] > 0.42) burnedCells++;
     }
     const maxT = Math.max(Tg[i], Tu[i]);
-    if (emberHeat[i] >= VISIBLE_EMBER_HEAT && Math.max(maxT, Tc[i]) < HOTSPOT_SURFACE_LIMIT) hotspots++;
+    const peakT = Math.max(maxT, Tc[i]);
+    if (peakT >= 160) activeFireCells++;
+    if (emberHeat[i] >= VISIBLE_EMBER_HEAT && peakT < HOTSPOT_SURFACE_LIMIT) hotspots++;
+    if (windSpeed >= 24 && emberHeat[i] >= 175 && peakT < HOTSPOT_SURFACE_LIMIT
+      && retardant[i] < 0.45 && Mg[i] < 0.22) {
+      const gx = i % N;
+      const hasNearbyFuel = Fg[i] > 0.15
+        || (gx > 0 && Fg[i - 1] > 0.15)
+        || (gx < N - 1 && Fg[i + 1] > 0.15)
+        || (i >= N && Fg[i - N] > 0.15)
+        || (i + N < NN && Fg[i + N] > 0.15);
+      if (hasNearbyFuel) rekindleRisk++;
+    }
     stateRGBA[o]     = clamp(((maxT - T_AMB) / SURFACE_TEMPERATURE_SPAN) * 255, 0, 255) | 0;
     stateRGBA[o + 1] = clamp(charMap[i] * 255, 0, 255) | 0;
     stateRGBA[o + 2] = clamp(Mg[i] * 255, 0, 255) | 0;
@@ -48,6 +62,8 @@ export function encodeSnapshot(state, { stateBuf, crownBuf, windBuf, tileBuf }) 
   return {
     burnedPct: totalLandCells > 0 ? (burnedCells / totalLandCells) * 100 : 0,
     burnedHa: burnedCells * (CELL * CELL) / 10000,
-    hotspots
+    hotspots,
+    activeFireCells,
+    rekindleRisk
   };
 }
