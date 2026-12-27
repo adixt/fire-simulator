@@ -13,6 +13,8 @@ import { createHelicopters } from '../../src/render/helicopter.js';
 import { createLightningEffect } from '../../src/render/lightning.js';
 import { createQualityController } from '../../src/render/quality.js';
 import { createRain } from '../../src/render/rain.js';
+import { createSmokeParticles } from '../../src/render/smoke-particles.js';
+import { createUnitOverlays } from '../../src/render/unit-overlays.js';
 import { gridToWorld, worldToGrid } from '../../src/world/coordinates.js';
 
 const noop = () => {};
@@ -211,4 +213,32 @@ test('spotting embers land within their lifetime and ignite dry ground only whil
   embers.spawnSpottingEmber({ gx: 100, gz: 100, vx: 8, vy: 9, vz: 0, temp: 420 }, flatHeight);
   for (let i = 0; i < 60; i++) embers.update(0.1, flatHeight);
   assert.equal(actions.length, 0);
+});
+
+test('unit overlays render queued route segments and water splash emits extra steam on hot fire', () => {
+  const scene = new Scene();
+  const overlays = createUnitOverlays(scene, () => 4);
+  const units = new Map([
+    ['truck-1', {
+      id: 'truck-1', tool: 'truck', x: 0, z: 0, status: 'defending',
+      path: null, next: 0,
+      queuedOrders: [{ path: [{ x: 10, z: 0 }, { x: 20, z: 0 }], workStart: 0 }]
+    }]
+  ]);
+  overlays.update(units, 'truck-1', null);
+  const lines = scene.children.filter(obj => obj.isLine && !obj.isLineLoop && obj.visible);
+  assert.equal(lines.length, 1);
+  assert.equal(lines[0].geometry.attributes.position.count, 3);
+  overlays.clear();
+
+  const smokeScene = new Scene();
+  const smoke = createSmokeParticles(smokeScene);
+  const pts = smokeScene.children[0];
+  smoke.spawnWaterSplash(0, 5, 0, 480);
+  const colors = pts.geometry.attributes.color.array;
+  let active = 0;
+  for (let i = 0; i < 40; i++) {
+    if (colors[i * 3] > 0.8) active++;
+  }
+  assert.ok(active >= 10, `expected splash + hot steam puffs >= 10, got ${active}`);
 });

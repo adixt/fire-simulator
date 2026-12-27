@@ -16,7 +16,7 @@ export function bindMapInput(canvas, {
   dropPreview, groundPreview, selectTool, togglePause,
   previewGroundOrder = null, validateGroundPreview = null, getMaxDropLength = null,
   onCursorHint = () => {}, onHoverPoint = () => {}, onEscape = () => {},
-  onCenterCamera = () => {}, onCycleUnit = () => {},
+  onCenterCamera = () => {}, onCycleUnit = () => {}, onTogglePrewet = () => {},
   getPickableUnits = null, onPickUnit = null
 }) {
   let gesture;
@@ -85,17 +85,18 @@ export function bindMapInput(canvas, {
       if (pickedUnitId) onPickUnit?.(pickedUnitId);
       return;
     }
+    const append = Boolean(ground && (e.altKey || e.ctrlKey || e.metaKey));
     if (air || ground || tool === 'ignite') {
       gesture = {
         pointerId: e.pointerId,
-        tool, air, ground,
+        tool, air, ground, append,
         start: pt, last: pt, points: [pt],
         pickedUnitId,
         startScreen: { x: e.clientX, y: e.clientY }
       };
     }
     if (ground && previewGroundOrder) {
-      const info = previewGroundOrder(tool, [pt]);
+      const info = previewGroundOrder(tool, [pt], { append });
       groundPreview.show([pt], tool, info.valid);
       onCursorHint(info.hint ? { x: e.clientX, y: e.clientY, text: info.hint, isError: !info.valid } : null);
     }
@@ -138,7 +139,7 @@ export function bindMapInput(canvas, {
       }
       const previewPoints = [...gesture.points, pt];
       if (previewGroundOrder) {
-        const info = previewGroundOrder(gesture.tool, previewPoints);
+        const info = previewGroundOrder(gesture.tool, previewPoints, { append: gesture.append });
         groundPreview.show(previewPoints, gesture.tool, info.valid);
         onCursorHint(info.hint ? { x: e.clientX, y: e.clientY, text: info.hint, isError: !info.valid } : null);
       } else {
@@ -161,7 +162,7 @@ export function bindMapInput(canvas, {
 
   window.addEventListener('pointerup', (e) => {
     if (!gesture || gesture.pointerId !== e.pointerId || e.button !== 0) return;
-    const { tool, start, air, ground, points, pickedUnitId, startScreen } = gesture;
+    const { tool, start, air, ground, append, points, pickedUnitId, startScreen } = gesture;
     cancelGesture();
     if ((!air && !ground) || e.target !== canvas) return;
     if (pickedUnitId && ground && startScreen) {
@@ -175,7 +176,7 @@ export function bindMapInput(canvas, {
     const end = getTerrainHit(e.clientX, e.clientY);
     if (!end) return;
     if (air) airDrop(tool, start, end);
-    else groundOrder(tool, [...points, end]);
+    else groundOrder(tool, [...points, end], { append });
   });
   window.addEventListener('pointercancel', e => {
     if (gesture?.pointerId === e.pointerId) cancelGesture();
@@ -191,6 +192,7 @@ export function bindMapInput(canvas, {
     if (e.code === 'Space') { e.preventDefault(); togglePause(); }
     if (e.code === 'Escape') { cancelGesture(); onEscape(); }
     if (e.code === 'KeyC' && !e.ctrlKey && !e.metaKey && !e.altKey) onCenterCamera();
+    if (e.code === 'KeyP' && !e.ctrlKey && !e.metaKey && !e.altKey) onTogglePrewet();
     if (e.code === 'Tab') { e.preventDefault(); onCycleUnit(e.shiftKey ? -1 : 1); }
     if (TOOL_KEYS[e.code]) selectTool(TOOL_KEYS[e.code]);
   });

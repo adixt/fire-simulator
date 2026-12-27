@@ -34,9 +34,12 @@ export function createTools({
       : '🛩️ Samolot na kursie zrzutu retardantu Phos-Chek!');
   }
 
-  function groundOrder(tool, points) {
+  function groundOrder(tool, points, { append = false } = {}) {
     const preferredUnitId = getSelectedUnitId();
-    const plan = groundFleet.prepare(tool, points, preferredUnitId ? { preferredUnitId } : undefined);
+    const options = {};
+    if (preferredUnitId) options.preferredUnitId = preferredUnitId;
+    if (append) options.append = true;
+    const plan = groundFleet.prepare(tool, points, Object.keys(options).length ? options : undefined);
     if (plan.error) {
       showToast(plan.error);
       return;
@@ -46,7 +49,9 @@ export function createTools({
     onGroundDispatched?.(unit);
     const label = unit?.label ?? plan.label ?? (tool === 'firebreak' ? 'Buldożer' : 'Wóz gaśniczy');
     if (tool === 'truck') sfx.onTruckDispatch?.();
-    if (plan.isClickDefend) {
+    if (plan.append) {
+      showToast(`📋 ${label}: dodano kolejne zadanie do kolejki (${unit?.queuedOrders?.length ?? 1}).`);
+    } else if (plan.isClickDefend) {
       showToast(`🚒 ${label} jedzie na pozycję obronną.`);
     } else {
       showToast(tool === 'firebreak' ? `🚜 ${label} przyjął trasę.` : `🚒 ${label} przyjął trasę.`);

@@ -112,7 +112,9 @@ export function createMinimap(miniCanvas, { onNavigate }) {
       const o = i * 4;
       const temp = Math.max(stateData[o], crownData[o]);
       const ch = stateData[o + 1];
+      const moist = stateData[o + 2];
       const ret = stateData[o + 3];
+      const ember = crownData[o + 2];
 
       if (worldData.bridgeMask?.[i]) {
         d[o] = 212; d[o + 1] = 178; d[o + 2] = 122; d[o + 3] = 255;
@@ -136,12 +138,25 @@ export function createMinimap(miniCanvas, { onNavigate }) {
       } else if (ch >= 52 && ch <= 112 && crownData[o + 1] < 10 && crownData[o + 3] < 10 && stateData[o] < 22) {
         d[o] = 184; d[o + 1] = 138; d[o + 2] = 82; d[o + 3] = 255;
       } else if (ch > 65) {
-        d[o] = 36; d[o + 1] = 34; d[o + 2] = 34; d[o + 3] = 255;
+        if (ember >= 28) {
+          d[o] = 218; d[o + 1] = 92; d[o + 2] = 42; d[o + 3] = 255;
+        } else {
+          d[o] = 36; d[o + 1] = 34; d[o + 2] = 34; d[o + 3] = 255;
+        }
       } else {
         const hShade = Math.min(45, worldData.heightMap[i] * 1.1) | 0;
-        d[o] = 24 + hShade * 0.5;
-        d[o + 1] = 66 + hShade;
-        d[o + 2] = 32 + hShade * 0.4;
+        let r = 24 + hShade * 0.5;
+        let g = 66 + hShade;
+        let b = 32 + hShade * 0.4;
+        if (moist > 92) {
+          const t = Math.min(1, (moist - 92) / 110) * 0.55;
+          r = r * (1 - t) + 34 * t;
+          g = g * (1 - t) + 128 * t;
+          b = b * (1 - t) + 168 * t;
+        }
+        d[o] = r;
+        d[o + 1] = g;
+        d[o + 2] = b;
         d[o + 3] = 255;
       }
     }
