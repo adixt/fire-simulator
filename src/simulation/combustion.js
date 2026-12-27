@@ -217,12 +217,12 @@ export function stepCell(state, i, gx, gz, fi, dt, burnMultiplier, events, scrat
   const qCombC = layerOut.heat;
   o2 = layerOut.o2;
 
-  if (crownBurn > 0 && tc > 640 && wwz > 7.5 && windMag > 3.5 && events.spottingEvents.length < 4
-    && rand() < 0.0012 * dt * (1 + windMag * 0.12) * (1 - rain * 0.92)) {
+  if (crownBurn > 0 && tc > 700 && wwz > 8.5 && windMag > 5.2 && events.spottingEvents.length < 2
+    && rand() < 0.00032 * dt * (1 + windMag * 0.12) * (1 - rain * 0.92)) {
     events.spottingEvents.push({
       gx, gz,
       vx: wvx * (0.95 + rand() * 0.55) + (rand() - 0.5) * 3.0,
-      vy: 7.0 + wwz * (0.55 + rand() * 0.45),
+      vy: 5.0 + wwz * (0.35 + rand() * 0.35),
       vz: wvz * (0.95 + rand() * 0.55) + (rand() - 0.5) * 3.0,
       temp: tc
     });

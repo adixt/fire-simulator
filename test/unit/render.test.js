@@ -6,6 +6,7 @@ import { sampleDayCycle } from '../../src/game/day-cycle.js';
 import { createAircraft } from '../../src/render/aircraft.js';
 import { createBuildingModels } from '../../src/render/building-models.js';
 import { createDaylight } from '../../src/render/daylight.js';
+import { createEmberParticles } from '../../src/render/ember-particles.js';
 import { FLIR_MAX, FLIR_MIN, FLIR_STOPS, flirPosition } from '../../src/render/flir-palette.js';
 import { createGroundVehicles } from '../../src/render/ground-vehicles.js';
 import { createHelicopters } from '../../src/render/helicopter.js';
@@ -189,4 +190,25 @@ test('rain effect hides when dry, animates drops under wind when raining and res
   assert.equal(rain.mesh.visible, true);
   rain.clear();
   assert.equal(rain.mesh.visible, false);
+});
+
+test('spotting embers land within their lifetime and ignite dry ground only while hot', () => {
+  const scene = new Scene();
+  const actions = [];
+  const embers = createEmberParticles(scene, action => actions.push(action));
+  const flatHeight = () => 5;
+
+  embers.spawnSpottingEmber({ gx: 100, gz: 100, vx: 9, vy: 9, vz: 0, temp: 760 }, flatHeight);
+  for (let i = 0; i < 60; i++) embers.update(0.1, flatHeight);
+  assert.equal(actions.length, 1);
+  assert.equal(actions[0].action, 'ignite');
+  assert.equal(actions[0].source, 'ember');
+  assert.equal(actions[0].radius, 1);
+  assert.equal(actions[0].strength, 0.75);
+  assert.ok(actions[0].gx > 100);
+
+  actions.length = 0;
+  embers.spawnSpottingEmber({ gx: 100, gz: 100, vx: 8, vy: 9, vz: 0, temp: 420 }, flatHeight);
+  for (let i = 0; i < 60; i++) embers.update(0.1, flatHeight);
+  assert.equal(actions.length, 0);
 });

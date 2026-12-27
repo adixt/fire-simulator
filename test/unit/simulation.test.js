@@ -313,3 +313,33 @@ test('firebreaks and retardant barriers contain wildfire without thermal waves c
   applyAction(spot, { action: 'ignite', source: 'ember', gx: 20, gz: 6, radius: 1, strength: 0.7 });
   assert.ok(spot.Tg[6 * N + 20] > 300);
 });
+
+test('snapshot separates active fire cells and rekindle risk from harmless cooling ash', () => {
+  const state = flatState();
+  state.Tg[INDEX] = 120;
+  state.emberHeat[INDEX] = 240;
+  state.Fg.fill(0);
+  state.windSpeed = 28;
+  const buffers = {
+    stateBuf: new ArrayBuffer(CELLS * 4), crownBuf: new ArrayBuffer(CELLS * 4),
+    windBuf: new ArrayBuffer(8 * 8 * 4), tileBuf: new ArrayBuffer(4 * 4)
+  };
+  let stats = encodeSnapshot(state, buffers);
+  assert.equal(stats.hotspots, 1);
+  assert.equal(stats.activeFireCells, 0);
+  assert.equal(stats.rekindleRisk, 0);
+
+  state.Fg[INDEX + 1] = 0.8;
+  state.Mg[INDEX] = 0.1;
+  state.retardant[INDEX] = 0;
+  stats = encodeSnapshot(state, buffers);
+  assert.equal(stats.rekindleRisk, 1);
+
+  state.windSpeed = 18;
+  stats = encodeSnapshot(state, buffers);
+  assert.equal(stats.rekindleRisk, 0);
+
+  state.Tg[INDEX] = 260;
+  stats = encodeSnapshot(state, buffers);
+  assert.equal(stats.activeFireCells, 1);
+});

@@ -34,7 +34,7 @@ export function createEmberParticles(scene, queueAction) {
     vy[idx] = ev.vy;
     vz[idx] = ev.vz;
     temp[idx] = ev.temp;
-    life[idx] = 4.2;
+    life[idx] = 5.5;
   }
 
   function update(dt, sampleHeightWorld) {
@@ -45,8 +45,8 @@ export function createEmberParticles(scene, queueAction) {
         continue;
       }
       life[i] -= dt;
-      vy[i] -= 7.2 * dt;
-      temp[i] -= 85 * dt;
+      vy[i] -= 7.8 * dt;
+      temp[i] -= 68 * dt;
       ePos[i * 3] += vx[i] * dt;
       ePos[i * 3 + 1] += vy[i] * dt;
       ePos[i * 3 + 2] += vz[i] * dt;
@@ -60,9 +60,9 @@ export function createEmberParticles(scene, queueAction) {
       }
       if (wy <= sampleHeightWorld(wx, wz) + 0.4) {
         life[i] = 0;
-        if (temp[i] > 360) {
+        if (temp[i] > 340) {
           const { gx, gz } = worldToGrid(wx, wz);
-          queueAction({ action: 'ignite', source: 'ember', gx, gz, radius: 1, strength: 0.7 });
+          queueAction({ action: 'ignite', source: 'ember', gx, gz, radius: 1, strength: 0.75 });
         }
       }
     }

@@ -263,3 +263,45 @@ test('Phase 4 supports URL scenario sharing, PNG DEM import and After-Action Rev
 
   expect(errors).toEqual([]);
 });
+
+test('Sandbox firefighting workflow ignites a wildfire, dispatches truck and helicopter, and extinguishes it', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => {
+    if (message.type() === 'error' && !message.location().url.endsWith('/favicon.ico')) {
+      errors.push(message.text());
+    }
+  });
+  const toast = page.locator('#toast');
+
+  await page.goto('./?mission=sandbox&seed=1337&wind=14&rh=28');
+  await expect(toast).toContainText('Laboratorium Fizyczne');
+  await page.locator('#sel-quality').selectOption('low');
+
+  await page.locator('[data-tool="ignite"]').click();
+  await page.mouse.click(380, 320);
+  await expect(page.locator('#stat-tiles')).not.toHaveText('0 / 196');
+  await expect(page.locator('#stat-power')).not.toHaveText('0.0 MW');
+
+  await page.locator('[data-tool="truck"]').click();
+  await page.mouse.click(405, 345);
+  await expect(page.locator('#unit-truck')).toHaveText('3/4 wolne');
+  await expect(page.locator('#fleet-list')).toBeVisible();
+
+  await page.locator('[data-tool="heli"]').click();
+  await page.mouse.click(380, 320);
+  await expect(toast).toContainText('Bambi Bucket');
+  await expect(page.locator('#unit-heli')).toContainText('1/2');
+
+  const speed = page.locator('#btn-speed');
+  await speed.click();
+  await speed.click();
+  await expect(page.locator('#unit-heli')).toHaveText('2/2 gotowe', { timeout: 25_000 });
+  await speed.click();
+
+  await page.locator('#btn-extinguish-all').click();
+  await expect(page.locator('#stat-tiles')).toHaveText('0 / 196');
+  await expect(page.locator('#stat-power')).toHaveText('0.0 MW');
+
+  expect(errors).toEqual([]);
+});
