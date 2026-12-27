@@ -126,33 +126,39 @@ export function startSimulator(canvas, minimapCanvas) {
     const min = worldToGrid(wx - range, wz - range);
     const max = worldToGrid(wx + range, wz + range);
     const r2 = range * range;
-    let bestTemp = null;
-    let bestHot = -Infinity;
+    let bestEdge = null;
+    let bestEdgeD2 = Infinity;
+    let bestWarm = null;
+    let bestWarmD2 = Infinity;
     let bestEmber = null;
-    let bestEmberHeat = VISIBLE_EMBER_HEAT;
+    let bestEmberD2 = Infinity;
     for (let gz = min.gz; gz <= max.gz; gz++) {
       for (let gx = min.gx; gx <= max.gx; gx++) {
         const cell = gz * GRID_N + gx;
         if (world.riverMask[cell]) continue;
         const p = gridToWorld(gx, gz);
-        if ((p.x - wx) ** 2 + (p.z - wz) ** 2 > r2) continue;
+        const d2 = (p.x - wx) ** 2 + (p.z - wz) ** 2;
+        if (d2 > r2) continue;
         const o = cell * 4;
         const temp = T_AMB + Math.max(
           (textures.stateData[o] * SURFACE_TEMPERATURE_SPAN) / 255,
           (textures.crownData[o] * CROWN_TEMPERATURE_SPAN) / 255
         );
-        if (temp >= 125 && temp > bestHot) {
-          bestHot = temp;
-          bestTemp = { x: p.x, z: p.z, gx, gz };
+        if (temp >= 180 && d2 < bestEdgeD2) {
+          bestEdgeD2 = d2;
+          bestEdge = { x: p.x, z: p.z, gx, gz };
+        } else if (temp >= 125 && d2 < bestWarmD2) {
+          bestWarmD2 = d2;
+          bestWarm = { x: p.x, z: p.z, gx, gz };
         }
         const ember = (textures.crownData[o + 2] * HOTSPOT_TEMPERATURE_SPAN) / 255;
-        if (ember >= bestEmberHeat) {
-          bestEmberHeat = ember;
+        if (ember >= VISIBLE_EMBER_HEAT && d2 < bestEmberD2) {
+          bestEmberD2 = d2;
           bestEmber = { x: p.x, z: p.z, gx, gz };
         }
       }
     }
-    return bestTemp ?? bestEmber;
+    return bestEdge ?? bestWarm ?? bestEmber;
   }
 
   const groundFleet = createGroundFleet({

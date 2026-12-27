@@ -118,7 +118,7 @@ export function createForest(scene, sharedUniforms, queueAction) {
         const tipX = t.wx + Math.sin(t.fallDir) * 5 * t.scale;
         const tipZ = t.wz + Math.cos(t.fallDir) * 5 * t.scale;
         const { gx, gz } = worldToGrid(tipX, tipZ);
-        queueAction({ action: 'ignite', gx, gz, radius: 2, strength: 0.65 });
+        queueAction({ action: 'ignite', source: 'treefall', gx, gz, radius: 1, strength: 0.65 });
         fallingTrees.splice(k, 1);
       }
     }

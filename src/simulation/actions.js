@@ -1,4 +1,4 @@
-import { T_AMB, wakeCellHalo } from './physics-utils.js';
+import { T_AMB, clamp, wakeCellHalo } from './physics-utils.js';
 import { quenchHotspot } from './hotspots.js';
 import { waterRemainingAfterFlight } from './water-drop.js';
 
@@ -23,6 +23,7 @@ export function applyAction(state, cmd) {
   const r2 = rad * rad;
   const airWater = cmd.action === 'water' && cmd.source === 'aircraft';
   const heliWater = cmd.action === 'water' && cmd.source === 'helicopter';
+  const spotIgnition = cmd.action === 'ignite' && (cmd.source === 'ember' || cmd.source === 'treefall');
   let releasedWater = 0;
   let evaporatedWater = 0;
   let vaporX = 0;
@@ -37,10 +38,16 @@ export function applyAction(state, cmd) {
       const d2 = dx * dx + dz * dz;
       if (d2 > r2) continue;
       const falloff = 1.0 - Math.sqrt(d2) / (rad + 0.5);
+      const plateau = clamp(falloff * 1.6, 0.25, 1.0);
       const i = gz * N + gx;
       if (riverMask[i] || terrainMask[i]) continue;
 
-      if (cmd.action === 'ignite' || cmd.action === 'lightning') {
+      if (spotIgnition) {
+        if (Fg[i] <= 0.005 || retardant[i] > 0.35 || Mg[i] > 0.28) continue;
+        const str = clamp(cmd.strength ?? 0.65, 0.2, 1.0);
+        Tg[i] = Math.max(Tg[i], T_AMB + (360 + 220 * falloff) * str);
+        Mg[i] = Math.max(0, Mg[i] - 0.25 * falloff * str);
+      } else if (cmd.action === 'ignite' || cmd.action === 'lightning') {
         if (retardant[i] > 0.45 && cmd.action !== 'lightning') continue;
         const boost = cmd.action === 'lightning' ? 920 : 760;
         Tg[i] = Math.max(Tg[i], T_AMB + boost * (0.55 + 0.45 * falloff));
@@ -55,33 +62,34 @@ export function applyAction(state, cmd) {
         Tg[i] = Math.max(Tg[i], T_AMB + 520 * (0.6 + 0.4 * falloff));
         Mg[i] = Math.max(0, Mg[i] - 0.55 * falloff);
       } else if (cmd.action === 'water') {
-        const dose = (cmd.strength ?? 1.0) * falloff;
+        const dose = (cmd.strength ?? 1.0) * (airWater ? falloff : plateau);
         let cool = dose;
         if (airWater || heliWater) {
           const retained = waterRemainingAfterFlight(Math.max(Tg[i], Tu[i], Tc[i]));
-          cool *= heliWater ? 0.5 + 0.5 * retained : retained;
+          cool *= heliWater ? 0.62 + 0.38 * retained : retained;
           const evaporated = dose - cool;
           releasedWater += dose;
           evaporatedWater += evaporated;
           vaporX += gx * evaporated;
           vaporZ += gz * evaporated;
         }
-        Tg[i] = T_AMB + (Tg[i] - T_AMB) * Math.max(0.05, 1.0 - 0.88 * cool);
-        Tu[i] = T_AMB + (Tu[i] - T_AMB) * Math.max(0.05, 1.0 - 0.85 * cool);
-        Tc[i] = T_AMB + (Tc[i] - T_AMB) * Math.max(0.05, 1.0 - 0.88 * cool);
-        Mg[i] = Math.min(1.0, Mg[i] + 0.85 * cool);
-        Mu[i] = Math.min(1.0, Mu[i] + 0.72 * cool);
-        Mc[i] = Math.min(1.0, Mc[i] + 0.72 * cool);
+        const coolFactor = airWater ? 0.88 : 1.06;
+        Tg[i] = T_AMB + (Tg[i] - T_AMB) * Math.max(0.02, 1.0 - coolFactor * cool);
+        Tu[i] = T_AMB + (Tu[i] - T_AMB) * Math.max(0.02, 1.0 - coolFactor * cool);
+        Tc[i] = T_AMB + (Tc[i] - T_AMB) * Math.max(0.02, 1.0 - coolFactor * cool);
+        Mg[i] = Math.min(1.0, Mg[i] + 0.95 * cool);
+        Mu[i] = Math.min(1.0, Mu[i] + 0.85 * cool);
+        Mc[i] = Math.min(1.0, Mc[i] + 0.85 * cool);
         emberHeat[i] = quenchHotspot(emberHeat[i], cool);
       } else if (cmd.action === 'retardant') {
-        const str = falloff * (cmd.strength || 1.0);
-        retardant[i] = Math.min(1.0, retardant[i] + 0.95 * str);
-        Mg[i] = Math.min(1.0, Mg[i] + 0.55 * str);
-        Mu[i] = Math.min(1.0, Mu[i] + 0.55 * str);
-        Mc[i] = Math.min(1.0, Mc[i] + 0.55 * str);
-        Tg[i] = T_AMB + (Tg[i] - T_AMB) * (1.0 - 0.55 * str);
-        Tu[i] = T_AMB + (Tu[i] - T_AMB) * (1.0 - 0.55 * str);
-        Tc[i] = T_AMB + (Tc[i] - T_AMB) * (1.0 - 0.55 * str);
+        const str = plateau * (cmd.strength || 1.0);
+        retardant[i] = Math.min(1.0, retardant[i] + 0.98 * str);
+        Mg[i] = Math.min(1.0, Mg[i] + 0.65 * str);
+        Mu[i] = Math.min(1.0, Mu[i] + 0.65 * str);
+        Mc[i] = Math.min(1.0, Mc[i] + 0.65 * str);
+        Tg[i] = T_AMB + (Tg[i] - T_AMB) * (1.0 - 0.65 * str);
+        Tu[i] = T_AMB + (Tu[i] - T_AMB) * (1.0 - 0.65 * str);
+        Tc[i] = T_AMB + (Tc[i] - T_AMB) * (1.0 - 0.65 * str);
       } else if (cmd.action === 'firebreak') {
         Fg[i] = 0;
         Fu[i] = 0;
