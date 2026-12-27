@@ -1,7 +1,7 @@
 import { createDropRoute } from './air-drop.js';
 import { worldToGrid } from '../world/coordinates.js';
 
-const TOOL_COSTS = { water: 120, retardant: 220, heli: 90 };
+const TOOL_COSTS = { water: 120, retardant: 220, heli: 75 };
 
 export function createTools({
   spend, queue, inspect, spawnAircraft, canDispatchAircraft, groundFleet, showToast,
@@ -9,6 +9,7 @@ export function createTools({
   dispatchHelicopter = () => null,
   canDispatchHelicopter = () => false,
   getSelectedUnitId = () => null,
+  onGroundDispatched = null,
   sfx = {}
 }) {
   function charge(cost) {
@@ -41,6 +42,7 @@ export function createTools({
     }
     if (!charge(plan.cost)) return;
     const unit = groundFleet.dispatch(tool, plan);
+    onGroundDispatched?.(unit);
     const label = unit?.label ?? plan.label ?? (tool === 'firebreak' ? 'Buldożer' : 'Wóz gaśniczy');
     if (tool === 'truck') sfx.onTruckDispatch?.();
     if (plan.isClickDefend) {

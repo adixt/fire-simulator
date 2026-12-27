@@ -244,6 +244,21 @@
   transition: width 0.25s linear;
 }
 
+.forest-goal {
+  margin-top: 8px;
+}
+
+#mission-forest-progress {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, var(--ok), #7ae582);
+  transition: width 0.25s linear;
+}
+
+#mission-forest-progress.danger {
+  background: linear-gradient(90deg, var(--danger), var(--warn));
+}
+
 .tag-calm {
   font-size: 10px;
   padding: 2px 6px;

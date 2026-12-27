@@ -125,6 +125,7 @@ export function createMinimap(miniCanvas, { onNavigate }) {
         miniCtx.stroke();
       }
       miniCtx.fillStyle = unit.status === 'cut-off' ? '#ff4040'
+        : unit.status === 'no-water' ? '#ff5e3a'
         : (unit.status === 'refilling' || unit.status === 'defending') ? '#38d9f5'
         : `#${GROUND_TOOLS[unit.tool].color.toString(16)}`;
       miniCtx.fillRect(gx - 1, gz - 1, 3, 3);

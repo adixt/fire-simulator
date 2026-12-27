@@ -4,7 +4,7 @@ import { RIVER, ROCK, ROAD, SCREE, WETLAND, TERRAIN_LABELS } from '../world/terr
 
 export const GROUND_TOOLS = {
   firebreak: { name: 'Buldożer', color: 0xf5b938, speed: 9, heatLimit: 310, baseCost: 60 },
-  truck: { name: 'Wóz gaśniczy', color: 0x55e6c1, speed: 12, heatLimit: 350, baseCost: 40 }
+  truck: { name: 'Wóz gaśniczy', color: 0x55e6c1, speed: 12, heatLimit: 350, baseCost: 60 }
 };
 export const WORK_SPACING = 5;
 

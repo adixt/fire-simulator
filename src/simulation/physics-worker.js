@@ -53,7 +53,7 @@ function updateSimulation({ dt, actions, buildingCells, environment, stateBuf, c
   const buildingHeat = measureBuildingHeat(state, buildingCells);
 
   self.postMessage(
-    { type: 'snapshot', epoch, stats, ...buildingHeat, ...buffers },
+    { type: 'snapshot', epoch, dt, stats, ...buildingHeat, ...buffers },
     [stateBuf, crownBuf, windBuf, tileBuf]
   );
 }
