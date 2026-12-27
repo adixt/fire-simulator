@@ -109,8 +109,20 @@ export function createViewport(canvas, uniforms) {
     composer.setSize(window.innerWidth, window.innerHeight);
   });
 
+  function getCameraMarker() {
+    camera.getWorldDirection(forwards);
+    forwards.y = 0;
+    const yaw = forwards.lengthSq() > 1e-6 ? Math.atan2(forwards.x, forwards.z) : 0;
+    return {
+      x: controls.target.x,
+      z: controls.target.z,
+      yaw,
+      dist: camera.position.distanceTo(controls.target)
+    };
+  }
+
   return {
-    scene, camera, updateCamera, centerCamera, moveTarget, setQuality, setThermalView,
+    scene, camera, updateCamera, centerCamera, moveTarget, getCameraMarker, setQuality, setThermalView,
     setDaylight: (cycle, power) => setDaylight(cycle, power, thermalView),
     render: () => (bloomPass.enabled ? composer.render() : renderer.render(scene, camera))
   };

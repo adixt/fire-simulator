@@ -83,6 +83,8 @@ export function createGroundVehicles(scene, sampleHeight, getBridges = () => [])
     for (const [id, unit] of units) {
       if (!models.has(id)) {
         const model = buildModel(unit.tool);
+        model.mesh.userData.unitId = id;
+        for (const part of model.mesh.children) part.userData.unitId = id;
         models.set(id, model);
         scene.add(model.mesh);
         if (model.jet) scene.add(model.jet);
@@ -135,5 +137,9 @@ export function createGroundVehicles(scene, sampleHeight, getBridges = () => [])
     models.clear();
   }
 
-  return { update, clear };
+  return {
+    update,
+    clear,
+    getPickables: () => [...models.values()].map(entry => entry.mesh)
+  };
 }

@@ -21,10 +21,15 @@ export function createSnapshotHandler({
     const { destroyedIndices, newAlerts } = mission.recordSnapshot(snapshot);
     for (const index of destroyedIndices) layers.buildings.markDestroyed(index);
     if (destroyedIndices.length) {
-      hud.showToast('⚠️ Obiekt spłonął! Wzmocnij obronę!');
+      const b = mission.buildings?.[destroyedIndices[0]];
+      hud.showToast('⚠️ Obiekt spłonął! Wzmocnij obronę!', b ? { focus: { x: b.x, z: b.z } } : undefined);
       playTone(420, 160, 0.45, 'sawtooth', 0.14);
     } else if (newAlerts) {
-      hud.showToast(newAlerts === 1 ? '⚠️ Ogień zbliża się do obiektu!' : '⚠️ Ogień zbliża się do kilku obiektów!');
+      const b = mission.buildings?.find(item => item.threatened);
+      hud.showToast(
+        newAlerts === 1 ? '⚠️ Ogień zbliża się do obiektu!' : '⚠️ Ogień zbliża się do kilku obiektów!',
+        b ? { focus: { x: b.x, z: b.z } } : undefined
+      );
       playTone(650, 435, 0.32, 'triangle', 0.12);
     }
 

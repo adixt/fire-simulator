@@ -160,26 +160,50 @@ export function startSimulator(canvas, minimapCanvas) {
       playWaterSpray(1.0);
     },
     onAlert: (unit, kind) => {
-      if (kind === 'no-water') hud.showToast(`⚠️ ${unit.label}: brak bezpiecznej drogi do wody!`);
-      else if (kind === 'cut-off') hud.showToast(`🔥 ${unit.label} odcięty przez ogień!`);
-      else if (kind === 'retreat') hud.showToast(`↩️ ${unit.label} wycofuje się przed ogniem!`);
+      const focus = { x: unit.x, z: unit.z };
+      if (kind === 'no-water') hud.showToast(`⚠️ ${unit.label}: brak bezpiecznej drogi do wody!`, { focus });
+      else if (kind === 'cut-off') hud.showToast(`🔥 ${unit.label} odcięty przez ogień!`, { focus });
+      else if (kind === 'retreat') hud.showToast(`↩️ ${unit.label} wycofuje się przed ogniem!`, { focus });
       refreshUnits();
       drawMinimap();
     }
   });
+  let lastCamTarget = { x: 0, z: 0 };
   const minimap = createMinimap(minimapCanvas, {
-    onNavigate: (x, z) => viewport.moveTarget(x, sampleHeight(x, z), z)
+    onNavigate: (x, z) => {
+      viewport.moveTarget(x, sampleHeight(x, z), z);
+      drawMinimap();
+    }
   });
-  const drawMinimap = () => minimap.draw(world, textures, mission.buildings, view, groundFleet.units, selectedUnitId);
-  const refreshUnits = () => hud.showUnits(
-    layers.aircraft.waterStatus,
-    groundFleet.units,
-    layers.aircraft.fleetStatus,
-    groundFleet.getSummary(),
-    Boolean(mission.scenario.truckWaterTank),
-    layers.helicopters.fleetStatus,
-    selectedUnitId
-  );
+  const drawMinimap = () => {
+    const cam = viewport.getCameraMarker();
+    lastCamTarget = { x: cam.x, z: cam.z };
+    minimap.draw(
+      world, textures, mission.buildings, view, groundFleet.units, selectedUnitId,
+      {
+        camera: cam,
+        aircraft: layers.aircraft.getActiveMarkers(),
+        helicopters: layers.helicopters.getActiveMarkers()
+      }
+    );
+  };
+  const syncContextBar = () => hud.showContextBar(activeTool, selectedUnitId ? groundFleet.units.get(selectedUnitId) : null);
+  const refreshUnits = () => {
+    const aircraftFleet = layers.aircraft.fleetStatus;
+    const groundSummary = groundFleet.getSummary();
+    const heliFleet = layers.helicopters.fleetStatus;
+    hud.showUnits(
+      layers.aircraft.waterStatus,
+      groundFleet.units,
+      aircraftFleet,
+      groundSummary,
+      Boolean(mission.scenario.truckWaterTank),
+      heliFleet,
+      selectedUnitId
+    );
+    hud.updateToolStates(mission.budget, aircraftFleet, groundSummary, heliFleet);
+    syncContextBar();
+  };
 
   onSnapshot = createSnapshotHandler({
     textures, mission, layers, hud, playTone, quality, sampleHeight, drawMinimap,
@@ -211,7 +235,7 @@ export function startSimulator(canvas, minimapCanvas) {
   const storm = createStorm({
     onLightning(action) {
       strikeLightning(action);
-      hud.showToast('⚡ Sucha burza! Nowe uderzenie pioruna!');
+      hud.showToast('⚡ Sucha burza! Nowe uderzenie pioruna!', { focus: gridToWorld(action.gx, action.gz) });
       playTone(135, 35, 0.9, 'sawtooth', 0.18);
     },
     onWindChange(direction) {
@@ -278,7 +302,10 @@ export function startSimulator(canvas, minimapCanvas) {
       refreshUnits();
       drawMinimap();
     },
-    onCenterCamera: () => viewport.centerCamera(),
+    onCenterCamera: () => {
+      viewport.centerCamera();
+      drawMinimap();
+    },
     onCycleUnit: (dir = 1) => {
       const ids = [...groundFleet.units.keys()];
       if (!ids.length) return;
@@ -295,6 +322,22 @@ export function startSimulator(canvas, minimapCanvas) {
       }
       refreshUnits();
       drawMinimap();
+    },
+    getPickableUnits: () => layers.groundVehicles.getPickables(),
+    onPickUnit: (unitId, { keepSelected = false } = {}) => {
+      const unit = groundFleet.units.get(unitId);
+      if (!unit) return;
+      if (keepSelected) {
+        selectedUnitId = unitId;
+        if (activeTool !== unit.tool) {
+          activeTool = unit.tool;
+          hud.selectTool(unit.tool);
+        }
+        refreshUnits();
+        drawMinimap();
+      } else {
+        focusUnit(unitId);
+      }
     }
   });
 
@@ -312,6 +355,7 @@ export function startSimulator(canvas, minimapCanvas) {
     }
     activeTool = tool;
     hud.selectTool(tool);
+    syncContextBar();
   }
   function selectView(mode) {
     view = mode;
@@ -449,9 +493,16 @@ export function startSimulator(canvas, minimapCanvas) {
       resumeAfterAar = false;
     },
     shareScenario: () => shareScenarioUrl(mission.scenario, baseWeather, hud.showToast),
+    clickToast() {
+      const target = hud.consumeToastFocus();
+      if (!target) return;
+      viewport.moveTarget(target.x, sampleHeight(target.x, target.z), target.z);
+      drawMinimap();
+    },
     triggerLightning() {
-      strikeLightning(createLightning(24));
-      hud.showToast('⚡ Uderzenie pioruna w lesie!');
+      const action = createLightning(24);
+      strikeLightning(action);
+      hud.showToast('⚡ Uderzenie pioruna w lesie!', { focus: gridToWorld(action.gx, action.gz) });
       playTone(140, 38, 0.9, 'sawtooth', 0.2);
     },
     selectQuality: quality.select
@@ -489,6 +540,11 @@ export function startSimulator(canvas, minimapCanvas) {
         setPaused(true);
         aarRecorder.finalize(mission.elapsed, mission.stats, minimap.captureFrame);
         hud.showSummary(result, aarRecorder.summarize(), { canContinue: false });
+      }
+    } else if (world) {
+      const cam = viewport.getCameraMarker();
+      if (Math.hypot(cam.x - lastCamTarget.x, cam.z - lastCamTarget.z) > 0.5) {
+        drawMinimap();
       }
     }
 

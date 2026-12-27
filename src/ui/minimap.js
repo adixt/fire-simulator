@@ -50,7 +50,62 @@ export function createMinimap(miniCanvas, { onNavigate }) {
     }
   }
 
-  function draw(worldData, { stateData, crownData, windData, tileMaskData }, buildingStates, viewMode, units, selectedUnitId = null) {
+  function drawAirAndCameraOverlays(extras) {
+    if (!extras) return;
+    if (extras.camera) {
+      const { x, z, yaw = 0, dist = 120 } = extras.camera;
+      const { gx, gz } = worldToGrid(x, z);
+      const half = Math.max(5, Math.min(22, dist * 0.085));
+      miniCtx.strokeStyle = 'rgba(230, 238, 248, 0.55)';
+      miniCtx.lineWidth = 1;
+      miniCtx.strokeRect(gx - half, gz - half, half * 2, half * 2);
+      const lx = Math.sin(yaw);
+      const lz = Math.cos(yaw);
+      miniCtx.beginPath();
+      miniCtx.moveTo(gx, gz);
+      miniCtx.lineTo(gx + lx * (half * 0.85), gz + lz * (half * 0.85));
+      miniCtx.stroke();
+    }
+
+    if (extras.aircraft) {
+      for (const plane of extras.aircraft) {
+        const { gx, gz } = worldToGrid(plane.x, plane.z);
+        if (gx < 0 || gx >= GRID_N || gz < 0 || gz >= GRID_N) continue;
+        const len = Math.hypot(plane.dirX, plane.dirZ) || 1;
+        const ux = plane.dirX / len;
+        const uz = plane.dirZ / len;
+        const px = -uz;
+        const pz = ux;
+        miniCtx.fillStyle = plane.type === 'water' ? '#38d9f5' : '#ff5a52';
+        miniCtx.beginPath();
+        miniCtx.moveTo(gx + ux * 5.2, gz + uz * 5.2);
+        miniCtx.lineTo(gx - ux * 3.4 + px * 3.2, gz - uz * 3.4 + pz * 3.2);
+        miniCtx.lineTo(gx - ux * 1.8, gz - uz * 1.8);
+        miniCtx.lineTo(gx - ux * 3.4 - px * 3.2, gz - uz * 3.4 - pz * 3.2);
+        miniCtx.closePath();
+        miniCtx.fill();
+      }
+    }
+
+    if (extras.helicopters) {
+      for (const heli of extras.helicopters) {
+        const { gx, gz } = worldToGrid(heli.x, heli.z);
+        if (gx < 0 || gx >= GRID_N || gz < 0 || gz >= GRID_N) continue;
+        miniCtx.strokeStyle = '#38f5b8';
+        miniCtx.lineWidth = 1.4;
+        miniCtx.beginPath();
+        miniCtx.moveTo(gx - 3.5, gz - 3.5);
+        miniCtx.lineTo(gx + 3.5, gz + 3.5);
+        miniCtx.moveTo(gx + 3.5, gz - 3.5);
+        miniCtx.lineTo(gx - 3.5, gz + 3.5);
+        miniCtx.stroke();
+        miniCtx.fillStyle = '#0a111a';
+        miniCtx.fillRect(gx - 1, gz - 1, 2, 2);
+      }
+    }
+  }
+
+  function draw(worldData, { stateData, crownData, windData, tileMaskData }, buildingStates, viewMode, units, selectedUnitId = null, extras = null) {
     if (!worldData) return;
     const d = miniImg.data;
     for (let i = 0; i < GRID_N * GRID_N; i++) {
@@ -130,6 +185,8 @@ export function createMinimap(miniCanvas, { onNavigate }) {
         : `#${GROUND_TOOLS[unit.tool].color.toString(16)}`;
       miniCtx.fillRect(gx - 1, gz - 1, 3, 3);
     }
+
+    drawAirAndCameraOverlays(extras);
 
     const pulse = (Math.sin(performance.now() * 0.007) + 1) / 2;
     for (const b of buildingStates) {

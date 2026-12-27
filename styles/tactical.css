@@ -285,3 +285,15 @@
   font-family: var(--font-mono);
   color: var(--text);
 }
+
+.inspector-details > .details-summary {
+  margin-bottom: 6px;
+}
+
+.inspector-details:not([open]) > .details-summary {
+  margin-bottom: 0;
+}
+
+.inspector-details > .details-summary:hover {
+  color: var(--cyan);
+}

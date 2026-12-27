@@ -58,4 +58,19 @@ export function bindHudEvents({ weatherInputs, menu, continueBtn, handlers, setT
       handlers.focusUnit(focusBtn.dataset.unitId);
     }
   });
+  byId('toast').addEventListener('click', () => handlers.clickToast?.());
+  byId('btn-resume-banner')?.addEventListener('click', handlers.togglePause);
+  const bindPanelToggle = (btnId, panelId, expandedGlyph, collapsedGlyph) => {
+    const btn = byId(btnId);
+    const panel = byId(panelId);
+    if (!btn || !panel) return;
+    btn.addEventListener('click', () => {
+      const collapsed = panel.classList.toggle('collapsed');
+      btn.classList.toggle('is-collapsed', collapsed);
+      btn.setAttribute('aria-expanded', String(!collapsed));
+      btn.textContent = collapsed ? collapsedGlyph : expandedGlyph;
+    });
+  };
+  bindPanelToggle('btn-toggle-left', 'left-panel', '◀', '▶');
+  bindPanelToggle('btn-toggle-right', 'right-panel', '▶', '◀');
 }

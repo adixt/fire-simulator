@@ -68,6 +68,7 @@
   </header>
 
   <!-- LEWY PANEL NARZĘDZI -->
+  <button id="btn-toggle-left" type="button" class="panel-toggle panel-toggle-left" title="Zwiń / rozwiń panel narzędzi" aria-expanded="true" aria-label="Przełącz lewy panel">◀</button>
   <aside id="left-panel" class="panel">
     <div class="section-title">NARZĘDZIA DOWÓDCY</div>
     <div id="tool-list" class="tool-grid">
@@ -79,27 +80,42 @@
       <button class="tool-btn" data-tool="water" title="Kliknij lub przeciągnij pas zrzutu wody (maks. 85 m, Canadair tankuje na rzece)">
         <span class="key">2</span>
         <span class="tool-name">✈️ Canadair CL-415</span>
-        <span class="tool-cost" data-cost="water">120 pkt</span>
+        <span class="tool-meta">
+          <span class="tool-cost" data-cost="water">120 pkt</span>
+          <span class="tool-badge" data-badge="water"></span>
+        </span>
       </button>
       <button class="tool-btn" data-tool="retardant" title="Kliknij lub przeciągnij pas zrzutu retardantu (maks. 85 m, tankowiec przeładowuje się 18 s)">
         <span class="key">3</span>
         <span class="tool-name">🛩️ Phos-Chek</span>
-        <span class="tool-cost" data-cost="retardant">220 pkt</span>
+        <span class="tool-meta">
+          <span class="tool-cost" data-cost="retardant">220 pkt</span>
+          <span class="tool-badge" data-badge="retardant"></span>
+        </span>
       </button>
       <button class="tool-btn" data-tool="firebreak" title="Przeciągnij, aby wyznaczyć pas mineralny bez drzew (8 pkt za każde 5 m pracy).">
         <span class="key">4</span>
         <span class="tool-name">🚜 Buldożer</span>
-        <span class="tool-cost" data-cost="firebreak">od 60 pkt</span>
+        <span class="tool-meta">
+          <span class="tool-cost" data-cost="firebreak">od 60 pkt</span>
+          <span class="tool-badge" data-badge="firebreak"></span>
+        </span>
       </button>
       <button class="tool-btn" data-tool="truck" title="Kliknij punkt (pozycja obronna z działkiem 20 m) lub przeciągnij trasę. Tankuje nad rzeką lub przy ocalałym zbiorniku ppoż.">
         <span class="key">5</span>
         <span class="tool-name">🚒 Wóz gaśniczy</span>
-        <span class="tool-cost" data-cost="truck">od 60 pkt</span>
+        <span class="tool-meta">
+          <span class="tool-cost" data-cost="truck">od 60 pkt</span>
+          <span class="tool-badge" data-badge="truck"></span>
+        </span>
       </button>
       <button class="tool-btn" data-tool="heli" title="Kliknij punkt: precyzyjny zrzut wody z zawisu (mniejsze parowanie). Śmigłowiec nabiera wodę z rzeki lub zbiornika ppoż.">
         <span class="key">6</span>
         <span class="tool-name">🚁 Śmigłowiec Bambi</span>
-        <span class="tool-cost" data-cost="heli">75 pkt</span>
+        <span class="tool-meta">
+          <span class="tool-cost" data-cost="heli">75 pkt</span>
+          <span class="tool-badge" data-badge="heli"></span>
+        </span>
       </button>
       <button class="tool-btn" data-tool="inspect">
         <span class="key">7</span>
@@ -124,47 +140,50 @@
     </div>
 
     <div class="divider"></div>
-    <div class="section-title">WARUNKI I JAKOŚĆ</div>
-    <div class="control-row">
-      <label for="sl-wind-speed">Bazowa siła wiatru <span id="val-wind-speed">18 km/h</span></label>
-      <input id="sl-wind-speed" type="range" min="0" max="60" step="1" value="18" />
-    </div>
-    <div class="control-row">
-      <label for="sl-wind-dir">Kierunek wiatru <span id="val-wind-dir">90°</span></label>
-      <input id="sl-wind-dir" type="range" min="0" max="359" step="1" value="90" />
-    </div>
-    <div class="control-row">
-      <label for="sl-rh">Bazowa wilgotność (RH) <span id="val-rh">28%</span></label>
-      <input id="sl-rh" type="range" min="8" max="85" step="1" value="28" />
-    </div>
-    <div class="control-row toggle-row">
-      <label class="toggle-label" for="chk-day-cycle" title="Włącz cykl dobowy (dzień/noc i dobowe zmiany pogody). Wyłączone = stałe oświetlenie dzienne.">
-        <input id="chk-day-cycle" type="checkbox" />
-        Upływ czasu (dzień/noc)
-      </label>
-    </div>
-    <div class="control-row">
-      <label>Jakość grafiki</label>
-      <select id="sel-quality">
-        <option value="auto" selected>Auto-FPS</option>
-        <option value="ultra">Ultra (Bloom + 9k drzew)</option>
-        <option value="high">Wysoka</option>
-        <option value="medium">Średnia</option>
-        <option value="low">Niska</option>
-      </select>
-    </div>
-    <button id="btn-lightning" class="btn-action">⚡ Wywołaj piorun</button>
-    <button id="btn-import-dem" class="btn-action">🗺️ Importuj mapę PNG (DEM)</button>
-    <input id="input-dem" type="file" accept="image/png,image/*" class="hidden" />
-    <div class="divider"></div>
-    <div class="section-title">DŹWIĘK</div>
-    <div class="control-row">
-      <label for="sl-volume">Głośność (Master) <span id="val-volume">100%</span></label>
-      <input id="sl-volume" type="range" min="0" max="100" step="1" value="100" />
-    </div>
+    <details id="conditions-details" class="panel-details" open>
+      <summary class="section-title details-summary">WARUNKI, JAKOŚĆ I DŹWIĘK</summary>
+      <div class="control-row">
+        <label for="sl-wind-speed">Bazowa siła wiatru <span id="val-wind-speed">18 km/h</span></label>
+        <input id="sl-wind-speed" type="range" min="0" max="60" step="1" value="18" />
+      </div>
+      <div class="control-row">
+        <label for="sl-wind-dir">Kierunek wiatru <span id="val-wind-dir">90°</span></label>
+        <input id="sl-wind-dir" type="range" min="0" max="359" step="1" value="90" />
+      </div>
+      <div class="control-row">
+        <label for="sl-rh">Bazowa wilgotność (RH) <span id="val-rh">28%</span></label>
+        <input id="sl-rh" type="range" min="8" max="85" step="1" value="28" />
+      </div>
+      <div class="control-row toggle-row">
+        <label class="toggle-label" for="chk-day-cycle" title="Włącz cykl dobowy (dzień/noc i dobowe zmiany pogody). Wyłączone = stałe oświetlenie dzienne.">
+          <input id="chk-day-cycle" type="checkbox" />
+          Upływ czasu (dzień/noc)
+        </label>
+      </div>
+      <div class="control-row">
+        <label>Jakość grafiki</label>
+        <select id="sel-quality">
+          <option value="auto" selected>Auto-FPS</option>
+          <option value="ultra">Ultra (Bloom + 9k drzew)</option>
+          <option value="high">Wysoka</option>
+          <option value="medium">Średnia</option>
+          <option value="low">Niska</option>
+        </select>
+      </div>
+      <button id="btn-lightning" class="btn-action">⚡ Wywołaj piorun</button>
+      <button id="btn-import-dem" class="btn-action">🗺️ Importuj mapę PNG (DEM)</button>
+      <input id="input-dem" type="file" accept="image/png,image/*" class="hidden" />
+      <div class="divider"></div>
+      <div class="section-title">DŹWIĘK</div>
+      <div class="control-row">
+        <label for="sl-volume">Głośność (Master) <span id="val-volume">100%</span></label>
+        <input id="sl-volume" type="range" min="0" max="100" step="1" value="100" />
+      </div>
+    </details>
   </aside>
 
   <!-- PRAWY PANEL TAKTYCZNY -->
+  <button id="btn-toggle-right" type="button" class="panel-toggle panel-toggle-right" title="Zwiń / rozwiń panel taktyczny" aria-expanded="true" aria-label="Przełącz prawy panel">▶</button>
   <aside id="right-panel" class="panel">
     <div class="section-title">MINIMAPA TAKTYCZNA <span class="hint">(klik = przesuń kamerę)</span></div>
     <div class="minimap-wrap">
@@ -224,11 +243,11 @@
       <div id="drop-report" class="small-text hidden"></div>
     </div>
 
-    <div id="inspector-box" class="info-card">
-      <div class="card-header">
+    <details id="inspector-box" class="info-card inspector-details">
+      <summary class="card-header details-summary">
         <span>TELEMETRIA KOMÓRKI</span>
         <span id="insp-tile" class="mono-tag">Kafel —</span>
-      </div>
+      </summary>
       <div id="insp-content" class="inspector-grid">
         <div>Ściółka: <strong id="insp-tg">—</strong></div>
         <div>Podszyt: <strong id="insp-tu">—</strong></div>
@@ -239,12 +258,17 @@
         <div>Wiatr 3D: <strong id="insp-w">—</strong></div>
         <div>Teren: <strong id="insp-terrain">—</strong></div>
       </div>
-    </div>
+    </details>
   </aside>
 
   <!-- KOMUNIKAT RADIOWY -->
   <div id="toast" class="toast hidden"></div>
   <div id="cursor-hint" class="cursor-hint hidden"></div>
+  <div id="pause-banner" class="pause-banner hidden" role="status">
+    <span>⏸ PAUZA — planuj trasy i wydawaj rozkazy</span>
+    <button id="btn-resume-banner" type="button" class="btn-resume-inline">▶ Wznów</button>
+  </div>
+  <div id="context-bar" class="context-bar" aria-live="polite"></div>
 
   <!-- NAKŁADKA DRAG & DROP MAPY DEM -->
   <div id="dem-drop-overlay" class="dem-drop-overlay hidden">

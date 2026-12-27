@@ -239,6 +239,14 @@ export function createHelicopters(scene, {
   return {
     setLimit, canDispatch, dispatch, clear,
     update(dt) { for (const h of helis) updateHeli(h, dt); },
+    getActiveMarkers() {
+      return helis.map(h => ({
+        x: h.mesh.position.x,
+        z: h.mesh.position.z,
+        heading: h.mesh.rotation.y,
+        stage: h.stage
+      }));
+    },
     get fleetStatus() {
       const ready = (limit - helis.length) + helis.filter(h => h.stage === 'ready').length;
       const busy = helis.find(h => h.stage !== 'ready');
