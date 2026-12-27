@@ -95,16 +95,82 @@ test('mission time, regeneration, grade and reset are independent of render spee
   assert.equal(mission.spend(120), true);
   mission.advance(90, 45);
   assert.equal(mission.elapsed, 90);
-  assert.equal(mission.budget, 1710);
+  assert.equal(mission.budget, 2340);
   assert.equal(mission.evaluate(), null);
   mission.recordSnapshot(snapshot({ burnedPct: 20 }));
   mission.advance(90, 45);
   assert.equal(mission.evaluate().grade, 'A');
   assert.equal(mission.evaluate(), null);
+
+  const slowRender = createMission();
+  slowRender.start('village');
+  slowRender.spend(120);
+  slowRender.advance(90, 90);
+  assert.equal(slowRender.budget, 2340);
+
   assert.equal(mission.start('unknown').id, 'sandbox');
   assert.equal(mission.budget, Infinity);
   assert.equal(mission.stats.burnedPct, 0);
   assert.equal(mission.finished, false);
+});
+
+test('building damage scales with snapshot dt, early containment wins non-storm campaigns and grades follow scenario thresholds', () => {
+  const fine = createMission();
+  fine.start('village');
+  for (let i = 0; i < 10; i++) {
+    fine.recordSnapshot({ ...snapshot({ buildingTemps: [600, 22, 22, 22, 22, 22] }), dt: 0.1 });
+  }
+  const coarse = createMission();
+  coarse.start('village');
+  coarse.recordSnapshot({ ...snapshot({ buildingTemps: [600, 22, 22, 22, 22, 22] }), dt: 1.0 });
+  assert.ok(Math.abs(fine.buildings[0].hp - coarse.buildings[0].hp) < 1e-9);
+  assert.ok(fine.buildings[0].hp < 100 && fine.buildings[0].hp > 0);
+  coarse.recordSnapshot({ ...snapshot({ buildingTemps: [12000, 22, 22, 22, 22, 22] }), dt: 1.0 });
+  assert.equal(coarse.buildings[0].hp, 0);
+  assert.equal(coarse.buildings[0].destroyed, true);
+
+  const early = createMission();
+  early.start('village');
+  early.recordSnapshot({ stats: { burnedPct: 5, burnedHa: 1, totalPowerMW: 20, activeTiles: 2, hotspots: 0, physicsMs: 2 } });
+  early.advance(16, 16);
+  early.recordSnapshot({ stats: { burnedPct: 5, burnedHa: 1, totalPowerMW: 0, activeTiles: 0, hotspots: 0, physicsMs: 2 } });
+  early.advance(3, 3);
+  assert.equal(early.evaluate(), null);
+  early.advance(1, 1);
+  const earlyResult = early.evaluate();
+  assert.equal(earlyResult.won, true);
+  assert.match(earlyResult.reason, /całkowicie ugaszony/);
+
+  const storm = createMission();
+  storm.start('storm');
+  storm.recordSnapshot({ stats: { burnedPct: 20, burnedHa: 4, totalPowerMW: 20, activeTiles: 2, hotspots: 0, physicsMs: 2 } });
+  storm.advance(20, 20);
+  storm.recordSnapshot({ stats: { burnedPct: 20, burnedHa: 4, totalPowerMW: 0, activeTiles: 0, hotspots: 0, physicsMs: 2 } });
+  storm.advance(10, 10);
+  assert.equal(storm.evaluate(), null);
+  storm.advance(180, 180);
+  assert.equal(storm.evaluate().grade, 'A');
+
+  const canyon = createMission();
+  canyon.start('canyon');
+  canyon.recordSnapshot(snapshot({ burnedPct: 20, buildingTemps: [22, 22, 22] }));
+  canyon.advance(180, 180);
+  assert.equal(canyon.evaluate().grade, 'S');
+});
+
+test('helicopter tool charges balanced 75 point cost', () => {
+  const mission = createMission();
+  mission.start('village');
+  const dispatches = [];
+  const tools = createTools({
+    spend: mission.spend,
+    canDispatchHelicopter: () => true,
+    dispatchHelicopter: pt => dispatches.push(pt),
+    showToast: () => {}
+  });
+  tools.use('heli', start, false);
+  assert.equal(dispatches.length, 1);
+  assert.equal(mission.budget, 1125);
 });
 
 test('building alarms have hysteresis and destruction counts toward losing a mission', () => {

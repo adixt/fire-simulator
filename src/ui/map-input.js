@@ -15,7 +15,8 @@ export function bindMapInput(canvas, {
   scene, camera, getTerrain, getTool, useTool, airDrop, groundOrder,
   dropPreview, groundPreview, selectTool, togglePause,
   previewGroundOrder = null, validateGroundPreview = null, getMaxDropLength = null,
-  onCursorHint = () => {}, onHoverPoint = () => {}, onEscape = () => {}
+  onCursorHint = () => {}, onHoverPoint = () => {}, onEscape = () => {},
+  onCenterCamera = () => {}, onCycleUnit = () => {}
 }) {
   let gesture;
   const cursorRing = new THREE.Mesh(
@@ -139,6 +140,8 @@ export function bindMapInput(canvas, {
     keysHeld[e.code] = true;
     if (e.code === 'Space') { e.preventDefault(); togglePause(); }
     if (e.code === 'Escape') { cancelGesture(); onEscape(); }
+    if (e.code === 'KeyC' && !e.ctrlKey && !e.metaKey && !e.altKey) onCenterCamera();
+    if (e.code === 'Tab') { e.preventDefault(); onCycleUnit(e.shiftKey ? -1 : 1); }
     if (TOOL_KEYS[e.code]) selectTool(TOOL_KEYS[e.code]);
   });
   window.addEventListener('keyup', (e) => { keysHeld[e.code] = false; });

@@ -96,3 +96,11 @@ select {
   cursor: pointer;
   flex-shrink: 0;
 }
+
+.control-row.locked {
+  opacity: 0.55;
+}
+
+.control-row.locked input[type="range"] {
+  cursor: not-allowed;
+}

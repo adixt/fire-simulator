@@ -46,7 +46,8 @@ export const MISSIONS = {
     fleet: { firebreak: 2, truck: 3, water: 1, retardant: 1, heli: 1 },
     maxDropLength: 85,
     truckCannon: true,
-    truckWaterTank: true
+    truckWaterTank: true,
+    grades: { S: 18, A: 30, B: 44 }
   },
   canyon: {
     id: 'canyon',
@@ -72,7 +73,8 @@ export const MISSIONS = {
     fleet: { firebreak: 2, truck: 2, water: 1, retardant: 2, heli: 1 },
     maxDropLength: 85,
     truckCannon: true,
-    truckWaterTank: true
+    truckWaterTank: true,
+    grades: { S: 22, A: 35, B: 50 }
   },
   storm: {
     id: 'storm',
@@ -96,6 +98,7 @@ export const MISSIONS = {
     fleet: { firebreak: 2, truck: 3, water: 2, retardant: 1, heli: 1 },
     maxDropLength: 85,
     truckCannon: true,
-    truckWaterTank: true
+    truckWaterTank: true,
+    grades: { S: 14, A: 24, B: 32 }
   }
 };

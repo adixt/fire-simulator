@@ -375,3 +375,84 @@ test('preferredUnitId redirects a specific busy or defending unit instead of an 
   const redirect = fleet.prepare('truck', [{ x: 10, z: 10 }, { x: 20, z: 10 }], { preferredUnitId: 'truck-1' });
   assert.equal(redirect.unitId, 'truck-1');
 });
+
+test('empty truck throttles refill A* retries when cut off from water and enters no-water status', () => {
+  const alerts = [];
+  let waterChecks = 0;
+  const wallSample = x => ({
+    ...plain,
+    terrain: Math.abs(x + 15) < 4 ? ROCK : LAND
+  });
+  const fleet = createGroundFleet({
+    sampleGround: wallSample,
+    queueAction: () => {},
+    onWork: () => {},
+    findWaterPoint: () => {
+      waterChecks++;
+      return { x: -40, z: 0 };
+    },
+    onAlert: (unit, kind) => alerts.push({ id: unit.id, kind })
+  });
+  fleet.configure({
+    limits: { firebreak: 1, truck: 2 },
+    enablePathfinding: true,
+    enableTruckCannon: true,
+    enableWaterTank: true
+  });
+
+  const plan = fleet.prepare('truck', [{ x: 0, z: 0 }, { x: 0.5, z: 0 }]);
+  assert.equal(plan.cost, 68);
+  fleet.dispatch('truck', plan);
+  const truck = fleet.units.get('truck-1');
+  truck.water = 0;
+
+  for (let i = 0; i < 10; i++) fleet.update(0.1);
+  assert.equal(truck.status, 'no-water');
+  assert.deepEqual(alerts, [{ id: 'truck-1', kind: 'no-water' }]);
+  const checksAfter1s = waterChecks;
+  assert.ok(checksAfter1s <= 11);
+
+  for (let i = 0; i < 22; i++) fleet.update(0.1);
+  assert.equal(truck.status, 'no-water');
+  assert.equal(waterChecks, checksAfter1s + 23);
+  assert.deepEqual(alerts, [{ id: 'truck-1', kind: 'no-water' }]);
+});
+
+test('blocked unit reroutes around fire and standing unit retreats from advancing fire', () => {
+  const alerts = [];
+  let fireZone = () => false;
+  const fleet = createGroundFleet({
+    sampleGround: (x, z) => ({ ...plain, heat: fireZone(x, z) ? 600 : 22 }),
+    queueAction: () => {},
+    onWork: () => {},
+    onAlert: (unit, kind) => alerts.push({ id: unit.id, kind })
+  });
+  fleet.configure({
+    limits: { firebreak: 1, truck: 2 },
+    enablePathfinding: true,
+    enableTruckCannon: true,
+    enableWaterTank: false
+  });
+
+  const route = fleet.prepare('truck', [{ x: -20, z: 0 }, { x: 20, z: 0 }]);
+  fleet.dispatch('truck', route);
+  const truck = fleet.units.get('truck-1');
+  fleet.update(0.7);
+  fireZone = (x, z) => x > -6 && x < 6 && Math.abs(z) < 8;
+  for (let i = 0; i < 50; i++) fleet.update(0.2);
+  assert.notEqual(truck.status, 'blocked');
+  assert.ok(truck.x > 10, `expected truck to detour past fire, got x=${truck.x}`);
+
+  fireZone = () => false;
+  const defenderPlan = fleet.prepare('truck', [{ x: 0, z: 30 }, { x: 0.5, z: 30 }]);
+  fleet.dispatch('truck', defenderPlan);
+  const defender = fleet.units.get(defenderPlan.unitId);
+  fleet.update(5.0);
+  assert.equal(defender.status, 'defending');
+
+  fireZone = (x, z) => Math.hypot(x - defender.x, z - defender.z) < 5;
+  fleet.update(0.1);
+  assert.ok(alerts.some(a => a.id === defender.id && a.kind === 'retreat'));
+  for (let i = 0; i < 15; i++) fleet.update(0.2);
+  assert.ok(Math.hypot(defender.x - 0, defender.z - 30) >= 8);
+});

@@ -93,6 +93,7 @@ export function createGroundVehicles(scene, sampleHeight, getBridges = () => [])
       mesh.rotation.y = unit.heading;
       signal.color.setHex(
         unit.status === 'cut-off' ? 0xff4040
+          : unit.status === 'no-water' ? 0xff5e3a
           : unit.status === 'blocked' ? 0xff8238
           : (unit.status === 'refilling' || unit.status === 'defending') ? 0x38d9f5
           : GROUND_TOOLS[unit.tool].color

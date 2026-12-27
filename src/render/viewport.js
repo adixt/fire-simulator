@@ -20,7 +20,14 @@ export function createViewport(canvas, uniforms) {
   const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.8, 1200);
   camera.position.set(-140, 128, 168);
 
-  const controls = new OrbitControls(camera, renderer.domElement);
+  let controls;
+  renderer.domElement.addEventListener('pointerdown', (e) => {
+    if (e.button === 0 && controls) {
+      controls.mouseButtons.LEFT = e.shiftKey ? THREE.MOUSE.ROTATE : null;
+    }
+  }, true);
+
+  controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.dampingFactor = 0.06;
   controls.maxPolarAngle = Math.PI * 0.47;
@@ -31,6 +38,10 @@ export function createViewport(canvas, uniforms) {
     MIDDLE: THREE.MOUSE.DOLLY,
     RIGHT: THREE.MOUSE.ROTATE
   };
+
+  const resetLeftMouse = () => { controls.mouseButtons.LEFT = null; };
+  window.addEventListener('pointerup', resetLeftMouse);
+  window.addEventListener('blur', resetLeftMouse);
 
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
@@ -45,6 +56,7 @@ export function createViewport(canvas, uniforms) {
 
   const forwards = new THREE.Vector3();
   const right = new THREE.Vector3();
+  const offset = new THREE.Vector3();
   const up = new THREE.Vector3(0, 1, 0);
   let thermalView = false;
   let useBloom = true;
@@ -57,6 +69,13 @@ export function createViewport(canvas, uniforms) {
     if (keysHeld.KeyS) { camera.position.addScaledVector(forwards, -moveSpd); controls.target.addScaledVector(forwards, -moveSpd); }
     if (keysHeld.KeyD) { camera.position.addScaledVector(right, moveSpd); controls.target.addScaledVector(right, moveSpd); }
     if (keysHeld.KeyA) { camera.position.addScaledVector(right, -moveSpd); controls.target.addScaledVector(right, -moveSpd); }
+    const rotSpd = 1.65 * rawDt;
+    if (keysHeld.KeyQ || keysHeld.KeyE) {
+      const angle = (keysHeld.KeyQ ? 1 : -1) * rotSpd;
+      offset.subVectors(camera.position, controls.target);
+      offset.applyAxisAngle(up, angle);
+      camera.position.copy(controls.target).add(offset);
+    }
     controls.update();
   }
 

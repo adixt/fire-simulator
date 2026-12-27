@@ -3,7 +3,7 @@ import { GRID_N } from './config.js';
 import { createAarRecorder } from './game/aar-recorder.js';
 import { sampleDayCycle, sampleStaticDay } from './game/day-cycle.js';
 import { createGroundFleet, findNearestWaterSource } from './game/ground-fleet.js';
-import { canCross, validateWorkPath } from './game/ground-route.js';
+import { GROUND_TOOLS, canCross, validateWorkPath } from './game/ground-route.js';
 import { createMission } from './game/mission.js';
 import { MISSIONS } from './game/scenarios.js';
 import { createSnapshotHandler } from './game/snapshot-effects.js';
@@ -158,6 +158,13 @@ export function startSimulator(canvas, minimapCanvas) {
     onCannonFire: (_unit, target) => {
       layers.particles.spawnWaterSplash(target.x, sampleHeight(target.x, target.z), target.z);
       playWaterSpray(1.0);
+    },
+    onAlert: (unit, kind) => {
+      if (kind === 'no-water') hud.showToast(`⚠️ ${unit.label}: brak bezpiecznej drogi do wody!`);
+      else if (kind === 'cut-off') hud.showToast(`🔥 ${unit.label} odcięty przez ogień!`);
+      else if (kind === 'retreat') hud.showToast(`↩️ ${unit.label} wycofuje się przed ogniem!`);
+      refreshUnits();
+      drawMinimap();
     }
   });
   const minimap = createMinimap(minimapCanvas, {
@@ -187,6 +194,11 @@ export function startSimulator(canvas, minimapCanvas) {
     dispatchHelicopter: layers.helicopters.dispatch,
     canDispatchHelicopter: layers.helicopters.canDispatch,
     getSelectedUnitId: () => selectedUnitId,
+    onGroundDispatched: () => {
+      layers.groundVehicles.update(groundFleet.units);
+      refreshUnits();
+      drawMinimap();
+    },
     sfx: {
       onTruckDispatch: () => audio.playSirenBlip(),
       onHeliDispatch: () => audio.playHeliChop()
@@ -246,7 +258,7 @@ export function startSimulator(canvas, minimapCanvas) {
     } else {
       layers.unitOverlays.hideApproach();
     }
-    const baseCost = tool === 'firebreak' ? 60 : 40;
+    const baseCost = GROUND_TOOLS[tool].baseCost;
     const cost = baseCost + 8 * Math.ceil(workLength / 5);
     const prefix = previewCache.label ? `${previewCache.label} • ` : '';
     return { valid: true, hint: `${prefix}${Math.round(workLength)} m • ${cost} pkt` };
@@ -263,6 +275,24 @@ export function startSimulator(canvas, minimapCanvas) {
     onEscape: () => {
       if (!selectedUnitId) return;
       selectedUnitId = null;
+      refreshUnits();
+      drawMinimap();
+    },
+    onCenterCamera: () => viewport.centerCamera(),
+    onCycleUnit: (dir = 1) => {
+      const ids = [...groundFleet.units.keys()];
+      if (!ids.length) return;
+      const idx = selectedUnitId ? ids.indexOf(selectedUnitId) : -1;
+      const nextId = idx === -1
+        ? (dir > 0 ? ids[0] : ids[ids.length - 1])
+        : ids[(idx + dir + ids.length) % ids.length];
+      selectedUnitId = nextId;
+      const unit = groundFleet.units.get(nextId);
+      viewport.moveTarget(unit.x, sampleHeight(unit.x, unit.z), unit.z);
+      if (activeTool !== unit.tool) {
+        activeTool = unit.tool;
+        hud.selectTool(unit.tool);
+      }
       refreshUnits();
       drawMinimap();
     }
@@ -338,6 +368,7 @@ export function startSimulator(canvas, minimapCanvas) {
       groundFleet.cancelUnit(unitId);
       hud.showToast(`⏹️ Przerwano zadanie: ${unit.label}.`);
     }
+    layers.groundVehicles.update(groundFleet.units);
     refreshUnits();
     drawMinimap();
   }
@@ -378,6 +409,7 @@ export function startSimulator(canvas, minimapCanvas) {
     aarRecorder.record(0, mission.stats, minimap.captureFrame);
 
     hud.showMission(scenario);
+    selectTool(scenario.duration > 0 ? 'truck' : 'ignite');
     baseWeather = hud.readWeather();
     day = currentDay();
     hud.showDayCycle(day);
@@ -460,6 +492,7 @@ export function startSimulator(canvas, minimapCanvas) {
       }
     }
 
+    layers.groundVehicles.update(groundFleet.units);
     layers.unitOverlays.update(groundFleet.units, selectedUnitId, hoverTruckPoint);
 
     if (quality.tick(Math.min(5, frameDt))) {

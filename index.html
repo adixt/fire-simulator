@@ -94,12 +94,12 @@
       <button class="tool-btn" data-tool="truck" title="Kliknij punkt (pozycja obronna z działkiem 20 m) lub przeciągnij trasę. Tankuje nad rzeką lub przy ocalałym zbiorniku ppoż.">
         <span class="key">5</span>
         <span class="tool-name">🚒 Wóz gaśniczy</span>
-        <span class="tool-cost" data-cost="truck">od 40 pkt</span>
+        <span class="tool-cost" data-cost="truck">od 60 pkt</span>
       </button>
       <button class="tool-btn" data-tool="heli" title="Kliknij punkt: precyzyjny zrzut wody z zawisu (mniejsze parowanie). Śmigłowiec nabiera wodę z rzeki lub zbiornika ppoż.">
         <span class="key">6</span>
         <span class="tool-name">🚁 Śmigłowiec Bambi</span>
-        <span class="tool-cost" data-cost="heli">90 pkt</span>
+        <span class="tool-cost" data-cost="heli">75 pkt</span>
       </button>
       <button class="tool-btn" data-tool="inspect">
         <span class="key">7</span>
@@ -189,6 +189,13 @@
           <span>Pozostało: <strong id="stat-remaining">03:00</strong></span>
         </div>
         <div class="progress-bar"><div id="mission-progress"></div></div>
+        <div id="mission-forest-wrap" class="progress-label forest-goal hidden">
+          <span>Ocalały las: <strong id="stat-forest">100%</strong></span>
+          <span>Cel: <strong id="stat-forest-goal">&gt;65%</strong></span>
+        </div>
+        <div id="mission-forest-bar-wrap" class="progress-bar hidden">
+          <div id="mission-forest-progress"></div>
+        </div>
       </div>
     </div>
 
@@ -314,6 +321,9 @@
         <span><strong>PPM / Shift+LPM:</strong> Obrót kamery</span>
         <span><strong>Scroll:</strong> Zoom</span>
         <span><strong>WASD:</strong> Przesuwanie</span>
+        <span><strong>Q / E:</strong> Obrót</span>
+        <span><strong>C:</strong> Centruj</span>
+        <span><strong>Tab:</strong> Jednostki</span>
         <span><strong>1–7:</strong> Narzędzia</span>
         <span><strong>Esc:</strong> Odznacz</span>
         <span><strong>Spacja:</strong> Pauza</span>

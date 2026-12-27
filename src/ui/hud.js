@@ -17,6 +17,7 @@ const AIR_STATUS = {
 const GROUND_STATUS = {
   idle: 'Gotowy', moving: 'Dojazd', working: 'Wykonuje trasę',
   defending: 'Obrona', refilling: 'Tankowanie',
+  'no-water': 'Brak drogi do wody',
   blocked: 'Ogień na trasie', 'cut-off': 'Odcięty przez ogień'
 };
 const HELI_STATUS = {
@@ -105,6 +106,26 @@ export function createHud() {
     fleetList.innerHTML = '';
     fleetList.classList.add('hidden');
     byId('mission-progress-wrap').classList.toggle('hidden', scenario.duration === 0);
+    const isCampaign = scenario.duration > 0;
+    for (const input of [windSpeed, windDir, humidity]) {
+      input.disabled = isCampaign;
+      const row = input.closest('.control-row');
+      if (row) {
+        row.classList.toggle('locked', isCampaign);
+        if (isCampaign) row.title = 'Pogoda zablokowana w kampanii';
+        else row.removeAttribute('title');
+      }
+    }
+    const hasForestGoal = Boolean(scenario.minForestPct);
+    byId('mission-forest-wrap').classList.toggle('hidden', !hasForestGoal);
+    byId('mission-forest-bar-wrap').classList.toggle('hidden', !hasForestGoal);
+    if (hasForestGoal) {
+      setText('stat-forest-goal', `>${scenario.minForestPct}%`);
+      setText('stat-forest', '100%');
+      const forestBar = byId('mission-forest-progress');
+      forestBar.style.width = '100%';
+      forestBar.classList.remove('danger');
+    }
     menu.classList.add('hidden');
     hideSummary();
   }
@@ -148,6 +169,13 @@ export function createHud() {
       setText('stat-buildings', `${survivors}/${buildings.length}`);
       setText('stat-remaining', formatTime(Math.max(0, scenario.duration - elapsed)));
       byId('mission-progress').style.width = `${Math.min(100, elapsed / scenario.duration * 100)}%`;
+      if (scenario.minForestPct) {
+        const forestPct = Math.max(0, 100 - stats.burnedPct);
+        setText('stat-forest', `${forestPct.toFixed(1)}%`);
+        const forestBar = byId('mission-forest-progress');
+        forestBar.style.width = `${forestPct}%`;
+        forestBar.classList.toggle('danger', forestPct < scenario.minForestPct + 8);
+      }
     }
   }
 
